@@ -457,9 +457,17 @@ window.Store = (function () {
   }
 
   // ---------- live: API-backed mutations ----------
+  // The business picked at the top is remembered in this browser across reloads.
+  const BIZ_KEY = 'thermohub-business';
+  function savedBusiness(s) {
+    let id = null;
+    try { id = localStorage.getItem(BIZ_KEY); } catch (e) { /* storage unavailable */ }
+    return (id === 'all' && Perm.isPlatform(s.user)) || s.businesses.some(b => b.id === id) ? id : null;
+  }
+
   async function refresh() {
     const s = await Api.call('GET', '/api/state');
-    const sel = state.selectedBusinessId || (Perm.isPlatform(s.user) ? 'all' : s.user.businessId);
+    const sel = state.selectedBusinessId || savedBusiness(s) || (Perm.isPlatform(s.user) ? 'all' : s.user.businessId);
     state = { ...s, me: s.user, selectedBusinessId: sel };
     refreshMotion();
   }
@@ -474,7 +482,11 @@ window.Store = (function () {
 
   const liveActions = {
     switchUser() {},
-    selectBusiness(id) { state.selectedBusinessId = id; emit('ui'); },
+    selectBusiness(id) {
+      state.selectedBusinessId = id;
+      try { localStorage.setItem(BIZ_KEY, id); } catch (e) { /* storage unavailable */ }
+      emit('ui');
+    },
     setMode: live((id, mode) => Api.call('POST', `/api/thermostats/${id}/mode`, { mode })),
     setHold: live((id, heat, cool, duration) =>
       Api.call('POST', `/api/thermostats/${id}/hold`, { heat, cool, until: holdUntil(thermostat(id), duration) })),
