@@ -304,6 +304,26 @@ window.Store = (function () {
       emit('data');
     },
 
+    createApiKey(data) {
+      if (!Perm.canManageUsers(currentUser(), data.businessId)) throw new Error('Only Business Admins can manage API keys.');
+      if (!data.name) throw new Error('Give the key a name, e.g. who will use it.');
+      const key = 'thk_demo' + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2);
+      state.apiKeys = state.apiKeys || [];
+      state.apiKeys.push({ id: 'key-' + Date.now(), businessId: data.businessId, name: data.name, role: data.role,
+        buildingIds: data.buildingIds, prefix: key.slice(0, 10), createdAt: Date.now(), createdBy: currentUser().name, lastUsed: null });
+      log(data.businessId, `Issued API key "${data.name}" (${Perm.ROLES[data.role]})`);
+      emit('data');
+      return key;
+    },
+
+    revokeApiKey(id) {
+      const k = state.apiKeys.find(x => x.id === id);
+      if (!Perm.canManageUsers(currentUser(), k.businessId)) throw new Error('Only Business Admins can manage API keys.');
+      state.apiKeys = state.apiKeys.filter(x => x.id !== id);
+      log(k.businessId, `Revoked API key "${k.name}"`);
+      emit('data');
+    },
+
     createBusiness(data) {
       if (!Perm.isPlatform(currentUser())) throw new Error('Only platform admins can add businesses.');
       if (!data.name) throw new Error('Enter a business name.');
@@ -444,6 +464,8 @@ window.Store = (function () {
     deleteSchedule: live(id => Api.call('DELETE', `/api/schedules/${id}`)),
     saveUser: live(d => (d.id ? Api.call('PUT', `/api/users/${d.id}`, d) : Api.call('POST', '/api/users', d))),
     removeUser: live(id => Api.call('DELETE', `/api/users/${id}`)),
+    createApiKey: live(d => Api.call('POST', '/api/api-keys', d).then(r => r.key)),
+    revokeApiKey: live(id => Api.call('DELETE', `/api/api-keys/${id}`)),
     createBusiness: live(d => Api.call('POST', '/api/businesses', d).then(r => r.id)),
     pairHub: live(bizId => Api.call('POST', `/api/businesses/${bizId}/hub-token`).then(r => r.token)),
     createBuilding: live((businessId, name) => Api.call('POST', '/api/buildings', { businessId, name })),

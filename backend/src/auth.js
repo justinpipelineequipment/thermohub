@@ -81,7 +81,9 @@ const ownsEmail = async (tid, email) => !!email.includes('@') && (await tenantOf
 // Users normally sign in from their business's Microsoft 365 organization; users from other organizations
 // (and platform admins outside PLATFORM_TENANT_ID) are accepted when their organization owns their email domain.
 export async function authenticateUser(req, env) {
-  const c = await verifyEntraToken(bearer(req), env);
+  const token = bearer(req);
+  if (token.startsWith(API_KEY_PREFIX)) return authenticateApiKey(token, env);
+  const c = await verifyEntraToken(token, env);
   const email = String(c.preferred_username || c.email || '').toLowerCase();
   const name = c.name || email;
 
@@ -102,6 +104,19 @@ export async function authenticateUser(req, env) {
   if (row.oid && row.oid !== c.oid) throw new HttpError(403, 'This account does not match the invited user.');
   if (!row.oid) await env.DB.prepare('UPDATE users SET oid = ? WHERE id = ?').bind(c.oid, row.id).run();
   return rowToUser(row);
+}
+
+// Outside systems authenticate with an API key, which acts as a user of its business (only its hash is stored).
+export const API_KEY_PREFIX = 'thk_';
+const KEY_LAST_USED_MS = 10 * 60 * 1000;
+async function authenticateApiKey(token, env) {
+  const row = await env.DB.prepare('SELECT * FROM api_keys WHERE key_hash = ?').bind(await sha256Hex(token)).first();
+  if (!row) throw new HttpError(401, 'Unknown or revoked API key.');
+  if (!row.last_used || Date.now() - row.last_used > KEY_LAST_USED_MS) {
+    await env.DB.prepare('UPDATE api_keys SET last_used = ? WHERE id = ?').bind(Date.now(), row.id).run();
+  }
+  return { id: 'key:' + row.id, businessId: row.business_id, email: null, name: `API key "${row.name}"`, role: row.role,
+    buildingIds: JSON.parse(row.building_ids || '[]'), apiKey: true };
 }
 
 // Hubs authenticate with a per-business secret token (only its hash is stored).

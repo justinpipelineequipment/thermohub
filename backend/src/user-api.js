@@ -1,6 +1,7 @@
 // Dashboard API: everything a signed-in user can read or change.
 import { HttpError, newId, randomToken, sha256Hex, parse } from './util.js';
 import * as P from './perm.js';
+import { API_KEY_PREFIX } from './auth.js';
 
 const HUB_ONLINE_MS = 2 * 60 * 1000;
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -16,6 +17,9 @@ const buildingOut = r => ({ id: r.id, businessId: r.business_id, name: r.name })
 const scheduleOut = r => ({ id: r.id, businessId: r.business_id, name: r.name, ...JSON.parse(r.data) });
 const userOut = r => ({ id: r.id, businessId: r.business_id, name: r.name, email: r.email, role: r.role,
   buildingIds: JSON.parse(r.building_ids || '[]') });
+const apiKeyOut = r => ({ id: r.id, businessId: r.business_id, name: r.name, role: r.role,
+  buildingIds: JSON.parse(r.building_ids || '[]'), prefix: r.key_prefix, createdAt: r.created_at, createdBy: r.created_by,
+  lastUsed: r.last_used });
 function thermostatOut(r) {
   const s = parse(r.state) || {};
   return {
@@ -137,14 +141,15 @@ export async function state({ env, user, url }) {
     : await all(env, 'SELECT * FROM businesses WHERE id = ?', user.businessId);
   if (sel && sel !== 'all') bizRows = bizRows.filter(b => b.id === sel);
   const ids = bizRows.map(b => b.id);
-  if (!ids.length) return { user, businesses: [], buildings: [], schedules: [], thermostats: [], users: [], audit: [], serverTime: Date.now() };
+  if (!ids.length) return { user, businesses: [], buildings: [], schedules: [], thermostats: [], users: [], apiKeys: [], audit: [], serverTime: Date.now() };
 
   const inList = `IN (${placeholders(ids.length)})`;
-  const [bRows, sRows, tRows, uRows, aRows] = await Promise.all([
+  const [bRows, sRows, tRows, uRows, kRows, aRows] = await Promise.all([
     all(env, `SELECT * FROM buildings WHERE business_id ${inList} ORDER BY name`, ...ids),
     all(env, `SELECT * FROM schedules WHERE business_id ${inList} ORDER BY name`, ...ids),
     all(env, `SELECT * FROM thermostats WHERE business_id ${inList} ORDER BY name`, ...ids),
     all(env, `SELECT * FROM users WHERE business_id ${inList} ORDER BY name`, ...ids),
+    all(env, `SELECT * FROM api_keys WHERE business_id ${inList} ORDER BY name`, ...ids),
     all(env, `SELECT * FROM audit WHERE business_id ${inList} ORDER BY ts DESC LIMIT 200`, ...ids),
   ]);
 
@@ -160,6 +165,7 @@ export async function state({ env, user, url }) {
     schedules: sRows.map(scheduleOut),
     thermostats,
     users: uRows.filter(r => P.canManageUsers(user, r.business_id)).map(userOut),
+    apiKeys: kRows.filter(r => P.canManageApiKeys(user, r.business_id)).map(apiKeyOut),
     audit: aRows.map(r => ({ ts: r.ts, businessId: r.business_id, userName: r.user_name, text: r.text, thermostatId: r.thermostat_id })),
     serverTime: Date.now(),
   };
@@ -364,6 +370,37 @@ export async function deleteUser({ env, user, params: [id] }) {
   ]);
 }
 
+// ---------- API keys ----------
+// Issues a key for an outside system (shown once). It acts as a user of the business with the given role.
+export async function createApiKey({ env, user, body }) {
+  await getBusiness(env, body.businessId);
+  if (!P.canManageApiKeys(user, body.businessId)) throw new HttpError(403, 'Only Business Admins can manage API keys.');
+  const name = String(body.name || '').trim().slice(0, 80);
+  if (!name) throw new HttpError(400, 'Give the key a name, e.g. who will use it.');
+  if (!P.ASSIGNABLE_ROLES.includes(body.role)) throw new HttpError(400, 'Unknown role.');
+  const buildingIds = body.role === 'business_admin' ? [] : (Array.isArray(body.buildingIds) ? body.buildingIds.map(String) : []);
+  await checkBuildingsBelong(env, body.businessId, buildingIds);
+  const key = API_KEY_PREFIX + randomToken();
+  const id = newId('key');
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO api_keys (id, business_id, name, role, building_ids, key_hash, key_prefix, created_at, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, body.businessId, name, body.role, JSON.stringify(buildingIds),
+      await sha256Hex(key), key.slice(0, API_KEY_PREFIX.length + 6), Date.now(), user.name),
+    auditStmt(env, body.businessId, user.name, `Issued API key "${name}" (${P.ROLES[body.role]})`),
+  ]);
+  return { id, key };
+}
+
+export async function deleteApiKey({ env, user, params: [id] }) {
+  const row = await env.DB.prepare('SELECT * FROM api_keys WHERE id = ?').bind(id).first();
+  if (!row) throw new HttpError(404, 'API key not found.');
+  if (!P.canManageApiKeys(user, row.business_id)) throw new HttpError(403, 'Only Business Admins can manage API keys.');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM api_keys WHERE id = ?').bind(id),
+    auditStmt(env, row.business_id, user.name, `Revoked API key "${row.name}"`),
+  ]);
+}
+
 // ---------- businesses, buildings, hub pairing ----------
 export async function createBusiness({ env, user, body }) {
   if (!P.isPlatform(user)) throw new HttpError(403, 'Only platform admins can add businesses.');
@@ -383,7 +420,7 @@ export async function createBusiness({ env, user, body }) {
 // Issues a new hub token (shown once). Replaces any existing token.
 export async function pairHub({ env, user, params: [bizId] }) {
   await getBusiness(env, bizId);
-  requireAdmin(user, bizId);
+  if (!P.canManageApiKeys(user, bizId)) throw new HttpError(403, 'Only Business Admins can pair a hub.');
   const token = randomToken();
   await env.DB.batch([
     env.DB.prepare('UPDATE businesses SET hub_token_hash = ? WHERE id = ?').bind(await sha256Hex(token), bizId),

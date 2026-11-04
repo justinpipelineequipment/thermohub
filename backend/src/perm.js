@@ -25,7 +25,9 @@ export const isBusinessAdmin = (u, businessId) =>
   isPlatform(u) || (u.role === 'business_admin' && u.businessId === businessId);
 
 export const canCreateSchedule = isBusinessAdmin;
-export const canManageUsers = isBusinessAdmin;
+// API keys can't manage access (users, keys, hub tokens), whatever their role.
+export const canManageUsers = (u, businessId) => !u.apiKey && isBusinessAdmin(u, businessId);
+export const canManageApiKeys = canManageUsers;
 export const canManageBuildings = isBusinessAdmin;
 
 export function canEditSchedule(u, sched, usedInBuildings) {

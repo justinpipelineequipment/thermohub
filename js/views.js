@@ -9,6 +9,8 @@ window.Views = (function () {
   // Per-page editing drafts (kept outside the DOM so re-renders don't lose input).
   let schedDraft = null;   // { id, businessId, data, addIds }
   let userDraft = null;    // { id, businessId, name, email, role, buildingIds }
+  let keyDraft = null;     // { businessId, name, role, buildingIds } — new API key form
+  let shownKey = null;     // { bizId, key } — a new API key is displayed once
 
   function notFound() {
     return { title: 'Not found', html: `<div class="empty">That page doesn't exist, or you don't have access to it.</div>` };
@@ -528,6 +530,7 @@ window.Views = (function () {
               <button class="btn small ghost" data-action="user-edit" data-id="${x.id}">Edit</button>
               ${x.id !== u.id ? `<button class="btn small ghost danger" data-action="user-remove" data-id="${x.id}">Remove</button>` : ''}
             </td></tr>`).join('')}</tbody></table></div>
+        ${apiKeysSection(biz, blds)}
       </section>`;
     }).join('');
 
@@ -536,6 +539,49 @@ window.Views = (function () {
       html: `<div class="page-head"><h1>Users & permissions</h1>
         <p class="sub">Business Admins manage everything in their business. Building Managers control and schedule their assigned buildings. Viewers can only look.</p></div>${sections}`,
     };
+  }
+
+  // Keys let another company's system use the ThermoHub API for this business, without a Microsoft sign-in.
+  function apiKeysSection(biz, blds) {
+    const keys = (S.state.apiKeys || []).filter(k => k.businessId === biz.id);
+    const key = shownKey && shownKey.bizId === biz.id ? shownKey.key : null;
+    const editing = keyDraft && keyDraft.businessId === biz.id;
+    const scope = k => (k.role === 'business_admin' || !k.buildingIds.length ? 'All' : k.buildingIds.map(id => esc(S.building(id).name)).join(', '));
+    return `<div class="row-between"><h3>API keys</h3>
+        ${editing ? '' : `<button class="btn small" data-action="key-new" data-biz="${biz.id}">+ New API key</button>`}</div>
+      <p class="hint">For another company's system to read and control ${esc(biz.name)} through the ThermoHub API.
+        A key acts like a user with the role you choose. Keys can't manage users, keys or hubs.</p>
+      ${key ? `<div class="alert info"><strong>API key — copy it now, it won't be shown again:</strong>
+        <code class="token">${esc(key)}</code>Send it securely. The system sends it as <code>Authorization: Bearer &lt;key&gt;</code>
+        to ${esc(CONFIG.API_URL)}.</div>` : ''}
+      ${editing ? keyForm(blds) : ''}
+      ${keys.length ? `<div class="table-wrap"><table class="table">
+        <thead><tr><th>Name</th><th>Key</th><th>Role</th><th>Buildings</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+        <tbody>${keys.map(k => `<tr>
+          <td>${esc(k.name)}</td><td><code>${esc(k.prefix)}…</code></td><td>${esc(Perm.ROLES[k.role])}</td><td>${scope(k)}</td>
+          <td class="nowrap">${UI.dateTime(k.createdAt)}<br><span class="muted">${esc(k.createdBy)}</span></td>
+          <td class="nowrap">${k.lastUsed ? UI.timeAgo(k.lastUsed) : 'Never'}</td>
+          <td class="nowrap right"><button class="btn small ghost danger" data-action="key-revoke" data-id="${k.id}">Revoke</button></td>
+        </tr>`).join('')}</tbody></table></div>` : editing ? '' : '<p class="muted">No API keys.</p>'}`;
+  }
+
+  function keyForm(blds) {
+    const d = keyDraft;
+    const roles = Perm.assignableRoles(S.currentUser());
+    const scoped = d.role !== 'business_admin';
+    return `<div class="user-form">
+      <h3>New API key</h3>
+      <div class="form-grid">
+        <label class="field">Name (who will use it)<input class="input" id="kf-name" value="${esc(d.name)}"></label>
+        <label class="field">Role<select class="input" id="kf-role">${roles.map(r =>
+          `<option value="${r}"${r === d.role ? ' selected' : ''}>${Perm.ROLES[r]}</option>`).join('')}</select></label>
+      </div>
+      ${scoped ? `<div class="label">Buildings (none checked = all buildings)</div>
+        <div class="checks">${blds.map(b => `<label class="check"><input type="checkbox" data-kf-bld="${b.id}"${d.buildingIds.includes(b.id) ? ' checked' : ''}> ${esc(b.name)}</label>`).join('')}</div>` : ''}
+      <div class="actions">
+        <button class="btn primary" data-action="key-create">Create key</button>
+        <button class="btn ghost" data-action="key-cancel">Cancel</button>
+      </div></div>`;
   }
 
   function userForm(blds) {
@@ -731,6 +777,24 @@ window.Views = (function () {
       UI.toast('Removed ' + x.email);
     },
 
+    'key-new': el => { keyDraft = { businessId: el.dataset.biz, name: '', role: 'viewer', buildingIds: [] }; shownKey = null; return 'rerender'; },
+    'key-cancel': () => { keyDraft = null; return 'rerender'; },
+    'key-create': async () => {
+      const role = val('kf-role');
+      const data = { ...keyDraft, name: val('kf-name').trim(), role,
+        buildingIds: role === 'business_admin' ? [] : [...document.querySelectorAll('[data-kf-bld]:checked')].map(c => c.dataset.kfBld) };
+      if (!data.name) throw new Error('Give the key a name, e.g. who will use it.');
+      const key = await S.actions.createApiKey(data);
+      keyDraft = null;
+      shownKey = { bizId: data.businessId, key };
+      return 'rerender';
+    },
+    'key-revoke': async el => {
+      if (el.dataset.confirm !== 'yes') { el.dataset.confirm = 'yes'; el.textContent = 'Click again: it stops working at once'; return 'dirty'; }
+      await S.actions.revokeApiKey(el.dataset.id);
+      UI.toast('API key revoked');
+    },
+
     'hub-toggle': el => { const biz = S.business(el.dataset.biz); S.actions.setHubOnline(biz.id, !biz.hub.online); },
     'hub-pair': async el => {
       const bizId = el.dataset.biz;
@@ -801,9 +865,14 @@ window.Views = (function () {
       userDraft.buildingIds = [...document.querySelectorAll('[data-uf-bld]:checked')].map(c => c.dataset.ufBld);
       return 'rerender';
     }
+    if (keyDraft && el.id === 'kf-role') {
+      keyDraft.name = val('kf-name'); keyDraft.role = el.value;
+      keyDraft.buildingIds = [...document.querySelectorAll('[data-kf-bld]:checked')].map(c => c.dataset.kfBld);
+      return 'rerender';
+    }
   }
 
-  function resetDrafts() { schedDraft = null; userDraft = null; shownToken = null; }
+  function resetDrafts() { schedDraft = null; userDraft = null; shownToken = null; keyDraft = null; shownKey = null; }
 
   return { overview, buildingPage, schedulesPage, scheduleEditPage, thermostatPage, usersPage, setupPage, activityPage,
     handlers, onInput, resetDrafts };

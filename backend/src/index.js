@@ -27,6 +27,9 @@ const ROUTES = [
   r('PUT', `/api/users/${ID}`, U.updateUser),
   r('DELETE', `/api/users/${ID}`, U.deleteUser),
 
+  r('POST', '/api/api-keys', U.createApiKey),
+  r('DELETE', `/api/api-keys/${ID}`, U.deleteApiKey),
+
   r('POST', '/api/businesses', U.createBusiness),
   r('POST', `/api/businesses/${ID}/hub-token`, U.pairHub),
   r('POST', '/api/buildings', U.createBuilding),

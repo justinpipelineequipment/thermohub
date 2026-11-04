@@ -59,6 +59,21 @@ CREATE TABLE IF NOT EXISTS users (
   UNIQUE (business_id, email)
 );
 
+-- Keys for outside systems calling the API. A key acts as a user of its business with this role.
+CREATE TABLE IF NOT EXISTS api_keys (
+  id            TEXT PRIMARY KEY,
+  business_id   TEXT NOT NULL REFERENCES businesses(id),
+  name          TEXT NOT NULL,                  -- e.g. the integrator's name; shown in the activity log
+  role          TEXT NOT NULL,                  -- business_admin | building_manager | viewer
+  building_ids  TEXT NOT NULL DEFAULT '[]',     -- JSON array; empty = all buildings
+  key_hash      TEXT NOT NULL UNIQUE,           -- SHA-256 of the key (the key itself is shown once)
+  key_prefix    TEXT NOT NULL,                  -- first characters, to tell keys apart
+  created_at    INTEGER NOT NULL,
+  created_by    TEXT NOT NULL,
+  last_used     INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_api_keys_business ON api_keys(business_id);
+
 CREATE TABLE IF NOT EXISTS audit (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   ts             INTEGER NOT NULL,
