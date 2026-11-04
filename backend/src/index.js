@@ -28,6 +28,9 @@ const ROUTES = [
   r('PUT', `/api/users/${ID}`, U.updateUser),
   r('DELETE', `/api/users/${ID}`, U.deleteUser),
 
+  r('GET', '/api/one-time', O.listOneTime),
+  r('PUT', '/api/one-time/ref/([^/]+)', O.putOneTimeByRef),
+  r('DELETE', '/api/one-time/ref/([^/]+)', O.deleteOneTimeByRef),
   r('POST', '/api/one-time', O.createOneTime),
   r('PUT', `/api/one-time/${ID}`, O.updateOneTime),
   r('DELETE', `/api/one-time/${ID}`, O.deleteOneTime),

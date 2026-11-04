@@ -285,9 +285,10 @@ window.Views = (function () {
           <div class="row-between"><h3>${esc(o.name)}</h3>${running ? badge('Running now', 'hold') : badge('Upcoming', 'muted')}</div>
           <p class="muted small">${UI.dateTime(o.start)} – ${UI.dateTime(o.end)}</p>
           <div class="scard-temps"><span><span class="label">Hold at</span>${UI.temp(o.heat)} – ${UI.temp(o.cool)}</span></div>
-          <p class="small">${targets(o)} · ${plural(n, 'thermostat')}</p>
+          <p class="small">${targets(o)} · ${plural(n, 'thermostat')}${o.recover ? ' · ready by start' : ''}</p>
+          ${o.externalRef ? `<p class="muted small">Ref: ${esc(o.externalRef)}</p>` : ''}
           ${can ? `<div class="actions">
-            ${running ? '' : `<button class="btn small ghost" data-action="ot-edit" data-id="${o.id}">Edit</button>`}
+            <button class="btn small ghost" data-action="ot-edit" data-id="${o.id}">Edit</button>
             <button class="btn small ghost danger" data-action="ot-delete" data-id="${o.id}">${running ? 'End now' : 'Delete'}</button>
           </div>` : ''}</div>`;
       }).join('') || (editing ? '' : `<div class="empty">No one-time schedules coming up.</div>`)}</div>`;
@@ -306,6 +307,8 @@ window.Views = (function () {
         <label class="field">Heat to<input class="input num-input" type="number" min="45" max="90" id="ot-heat" value="${d.heat}"></label>
         <label class="field">Cool to<input class="input num-input" type="number" min="50" max="95" id="ot-cool" value="${d.cool}"></label>
       </div>
+      <label class="check"><input type="checkbox" id="ot-recover"${d.recover ? ' checked' : ''}>
+        Be at temperature by the start (starts up to 2 hours early, like smart recovery)</label>
       <div class="label">Where: tick a whole building, or single thermostats</div>
       ${blds.map(b => {
         const whole = d.buildingIds.includes(b.id);
@@ -327,7 +330,8 @@ window.Views = (function () {
     Object.assign(otDraft, { name: val('ot-name').trim(), start: ms('ot-start'), end: ms('ot-end'),
       heat: Number(val('ot-heat')), cool: Number(val('ot-cool')),
       buildingIds: [...document.querySelectorAll('[data-ot-bld]:checked')].map(c => c.dataset.otBld),
-      thermostatIds: [...document.querySelectorAll('[data-ot-t]:checked')].map(c => c.dataset.otT) });
+      thermostatIds: [...document.querySelectorAll('[data-ot-t]:checked')].map(c => c.dataset.otT),
+      recover: !!document.getElementById('ot-recover').checked });
   }
 
   function blankSchedule() {
@@ -860,7 +864,7 @@ window.Views = (function () {
     'ot-new': el => {
       const start = Math.ceil(Date.now() / 3600000) * 3600000;  // next whole hour
       otDraft = { id: null, businessId: el.dataset.biz, name: '', heat: 70, cool: 74, start, end: start + 4 * 3600000,
-        buildingIds: [], thermostatIds: [] };
+        buildingIds: [], thermostatIds: [], recover: false };
       return 'rerender';
     },
     'ot-edit': el => { otDraft = clone(S.state.oneTimeSchedules.find(o => o.id === el.dataset.id)); return 'rerender'; },

@@ -44,9 +44,12 @@ CREATE TABLE IF NOT EXISTS one_time_schedules (
   thermostat_ids  TEXT NOT NULL DEFAULT '[]',   -- JSON array: plus these thermostats
   started         INTEGER NOT NULL DEFAULT 0,   -- 1 once its holds have been put on
   created_by      TEXT NOT NULL,
-  created_at      INTEGER NOT NULL
+  created_at      INTEGER NOT NULL,
+  external_ref    TEXT,                         -- an outside system's own id (e.g. a booking), unique per business
+  recover         INTEGER NOT NULL DEFAULT 0    -- 1 = start early (up to 2 h) to be at temperature by the start
 );
 CREATE INDEX IF NOT EXISTS idx_one_time_business ON one_time_schedules(business_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_time_ref ON one_time_schedules(business_id, external_ref);
 
 -- Desired settings are set from the dashboard; state is reported by the hub.
 CREATE TABLE IF NOT EXISTS thermostats (

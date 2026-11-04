@@ -311,7 +311,10 @@ window.Store = (function () {
       if (data.end <= Date.now()) throw new Error('The end must be in the future.');
       state.oneTimeSchedules = state.oneTimeSchedules || [];
       const existing = data.id && state.oneTimeSchedules.find(x => x.id === data.id);
-      if (existing) Object.assign(existing, data);
+      if (existing && existing.started) {  // changed while running: its holds come off and it starts again when due
+        state.thermostats.forEach(t => { if (t.hold && t.hold.oneTimeId === existing.id) t.hold = null; });
+      }
+      if (existing) Object.assign(existing, data, { started: false });
       else state.oneTimeSchedules.push({ ...data, id: 'ots-' + Date.now(), started: false, createdBy: currentUser().name });
       log(data.businessId, `${existing ? 'Updated' : 'Created'} one-time schedule "${data.name}"`);
       runOneTimeDemo(Date.now());
