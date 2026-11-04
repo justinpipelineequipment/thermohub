@@ -30,6 +30,24 @@ CREATE TABLE IF NOT EXISTS schedules (
 );
 CREATE INDEX IF NOT EXISTS idx_schedules_business ON schedules(business_id);
 
+-- One-time schedules: hold these setpoints from start to end. At the start the API's timer puts a hold on each target
+-- (a building's thermostats are looked up then); once ended it's deleted.
+CREATE TABLE IF NOT EXISTS one_time_schedules (
+  id              TEXT PRIMARY KEY,
+  business_id     TEXT NOT NULL REFERENCES businesses(id),
+  name            TEXT NOT NULL,
+  heat            REAL NOT NULL,
+  cool            REAL NOT NULL,
+  start_ts        INTEGER NOT NULL,
+  end_ts          INTEGER NOT NULL,
+  building_ids    TEXT NOT NULL DEFAULT '[]',   -- JSON array: every thermostat in these buildings
+  thermostat_ids  TEXT NOT NULL DEFAULT '[]',   -- JSON array: plus these thermostats
+  started         INTEGER NOT NULL DEFAULT 0,   -- 1 once its holds have been put on
+  created_by      TEXT NOT NULL,
+  created_at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_one_time_business ON one_time_schedules(business_id);
+
 -- Desired settings are set from the dashboard; state is reported by the hub.
 CREATE TABLE IF NOT EXISTS thermostats (
   id           TEXT PRIMARY KEY,

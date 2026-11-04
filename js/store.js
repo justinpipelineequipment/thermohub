@@ -304,6 +304,29 @@ window.Store = (function () {
       emit('data');
     },
 
+    // One-time schedules (the API's timer starts and ends them in live mode; tick() does it here).
+    saveOneTime(data) {
+      if (!data.buildingIds.length && !data.thermostatIds.length) throw new Error('Choose at least one building or thermostat.');
+      if (!(data.end > data.start)) throw new Error('The end must be after the start.');
+      if (data.end <= Date.now()) throw new Error('The end must be in the future.');
+      state.oneTimeSchedules = state.oneTimeSchedules || [];
+      const existing = data.id && state.oneTimeSchedules.find(x => x.id === data.id);
+      if (existing) Object.assign(existing, data);
+      else state.oneTimeSchedules.push({ ...data, id: 'ots-' + Date.now(), started: false, createdBy: currentUser().name });
+      log(data.businessId, `${existing ? 'Updated' : 'Created'} one-time schedule "${data.name}"`);
+      runOneTimeDemo(Date.now());
+      emit('data');
+    },
+
+    deleteOneTime(id) {
+      const o = state.oneTimeSchedules.find(x => x.id === id);
+      if (o.started) state.thermostats.forEach(t => { if (t.hold && t.hold.oneTimeId === id) t.hold = null; });
+      state.oneTimeSchedules = state.oneTimeSchedules.filter(x => x.id !== id);
+      log(o.businessId, o.started ? `Ended one-time schedule "${o.name}" early; its thermostats are back on schedule`
+        : `Deleted one-time schedule "${o.name}"`);
+      emit('data');
+    },
+
     createApiKey(data) {
       if (!Perm.canManageUsers(currentUser(), data.businessId)) throw new Error('Only Business Admins can manage API keys.');
       if (!data.name) throw new Error('Give the key a name, e.g. who will use it.');
@@ -464,6 +487,8 @@ window.Store = (function () {
     deleteSchedule: live(id => Api.call('DELETE', `/api/schedules/${id}`)),
     saveUser: live(d => (d.id ? Api.call('PUT', `/api/users/${d.id}`, d) : Api.call('POST', '/api/users', d))),
     removeUser: live(id => Api.call('DELETE', `/api/users/${id}`)),
+    saveOneTime: live(d => (d.id ? Api.call('PUT', `/api/one-time/${d.id}`, d) : Api.call('POST', '/api/one-time', d))),
+    deleteOneTime: live(id => Api.call('DELETE', `/api/one-time/${id}`)),
     createApiKey: live(d => Api.call('POST', '/api/api-keys', d).then(r => r.key)),
     revokeApiKey: live(id => Api.call('DELETE', `/api/api-keys/${id}`)),
     createBusiness: live(d => Api.call('POST', '/api/businesses', d).then(r => r.id)),
@@ -507,8 +532,27 @@ window.Store = (function () {
       ` (${plan.recoverMin} min recovery + ${plan.staggerMin} min stagger)`, t.id, 'Smart recovery');
   }
 
+  // Thermostats a one-time schedule covers: its buildings' thermostats plus the ones picked singly.
+  function oneTimeTargets(o) {
+    return state.thermostats.filter(t => o.thermostatIds.includes(t.id) || o.buildingIds.includes(t.buildingId));
+  }
+
+  // Demo stand-in for the API's timer: start due one-time schedules (a hold on each target), delete ended ones.
+  function runOneTimeDemo(now) {
+    const list = state.oneTimeSchedules || [];
+    list.filter(o => o.end <= now).forEach(o => log(o.businessId, `"${o.name}" ended; back on schedule`, null, 'One-time schedule'));
+    state.oneTimeSchedules = list.filter(o => o.end > now);
+    state.oneTimeSchedules.filter(o => !o.started && o.start <= now).forEach(o => {
+      const ts = oneTimeTargets(o);
+      ts.forEach(t => { t.hold = { type: 'manual', heat: o.heat, cool: o.cool, until: o.end, by: 'One-time: ' + o.name, oneTimeId: o.id }; });
+      o.started = true;
+      log(o.businessId, `"${o.name}" started on ${ts.length} thermostat${ts.length === 1 ? '' : 's'} (${o.heat}°–${o.cool}°)`, null, 'One-time schedule');
+    });
+  }
+
   function tick() {
     const now = Date.now();
+    runOneTimeDemo(now);
     const outdoor = 52;
     state.businesses.forEach(biz => { if (biz.hub.online) biz.hub.lastSeen = now; });
     state.thermostats.forEach(t => {
@@ -554,7 +598,7 @@ window.Store = (function () {
     subscribe(fn) { listeners.push(fn); },
     start,
     business, building, thermostat, schedule, user, currentUser, buildingOf, businessOf, scheduleOf,
-    thermostatsIn, unplacedIn, thermostatsUsing, buildingsUsing, schedulesFor,
+    thermostatsIn, unplacedIn, thermostatsUsing, buildingsUsing, schedulesFor, oneTimeTargets,
     visibleBusinesses, visibleBuildings, canEditSchedule, localAdjustOf,
     isScheduledOccupied, nextScheduleChange, buildingOpenState, effective, activeHold, hubOnline, recoveryPlan, motionHistory,
     actions: DEMO ? demoActions : liveActions,

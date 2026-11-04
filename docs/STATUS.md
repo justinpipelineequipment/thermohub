@@ -58,6 +58,9 @@ Sign-in: users from other M365 orgs allowed when their org owns their email doma
 platform admin. Matt@squareonecompassion.com added; admin consent for squareonecompassion.com being checked.
 2026-11-04: API keys for outside systems (Users page → API keys; a key acts as a user with a role and buildings, can't
 manage users/keys/hubs). Integrator guide: `docs/API.md`. Deployed; SquareOne's integrator is the first to need one.
+One-time schedules (Schedules page): setpoints on buildings/thermostats from start to end. The API's every-minute cron
+(`backend/src/one-time.js`) puts a manual hold (until the end) on each target at the start and deletes the schedule
+after it ends. No hub change needed. Local test: `npx wrangler dev --test-scheduled`, then GET `/cdn-cgi/handler/scheduled`.
 Next (later): Rovsun 3-zone mini split (Tuya-based). Plan: re-pair the 3 heads into Smart Life, get local keys via a
 Tuya IoT developer account, then add a Tuya local driver to the hub (each head = one thermostat, no motion).
 Ideas: email on new alert (paused; sender will be Microsoft 365 via Graph, recipients/triggers not decided); hub-side detection (running a long time without the temperature moving).

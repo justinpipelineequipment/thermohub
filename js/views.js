@@ -9,6 +9,7 @@ window.Views = (function () {
   // Per-page editing drafts (kept outside the DOM so re-renders don't lose input).
   let schedDraft = null;   // { id, businessId, data, addIds }
   let userDraft = null;    // { id, businessId, name, email, role, buildingIds }
+  let otDraft = null;      // { id, businessId, name, heat, cool, start, end, buildingIds, thermostatIds } — one-time schedule form
   let keyDraft = null;     // { businessId, name, role, buildingIds } — new API key form
   let shownKey = null;     // { bizId, key } — a new API key is displayed once
 
@@ -241,6 +242,7 @@ window.Views = (function () {
               <span class="${s.recovery.enabled ? 'c-recovery' : ''}">Smart recovery ${s.recovery.enabled ? 'on' : 'off'}</span>
             </div></a>`;
         }).join('') || `<div class="empty">No schedule profiles yet.</div>`}</div>
+        ${oneTimeSection(biz)}
       </section>`;
     }).join('');
     return {
@@ -248,6 +250,84 @@ window.Views = (function () {
       html: `<div class="page-head"><h1>Schedules</h1>
         <p class="sub">Build a profile once (like "Office Hours") and assign it to any thermostats in any building.</p></div>${sections}`,
     };
+  }
+
+  // ---------- one-time schedules (on the Schedules page) ----------
+  // 'YYYY-MM-DDTHH:MM' in local time, for datetime-local inputs.
+  const localInput = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+
+  // A user can change a one-time schedule when they can control all of its targets.
+  function canManageOneTime(o) {
+    const u = S.currentUser();
+    return o.buildingIds.every(id => S.building(id) && Perm.canControl(u, S.building(id)))
+      && o.thermostatIds.every(id => { const t = S.thermostat(id); return !t || (t.buildingId && Perm.canControl(u, S.buildingOf(t))); });
+  }
+
+  function oneTimeSection(biz) {
+    const u = S.currentUser();
+    const now = Date.now();
+    const list = (S.state.oneTimeSchedules || []).filter(o => o.businessId === biz.id && o.end > now);
+    const canCreate = S.state.buildings.some(b => b.businessId === biz.id && Perm.canControl(u, b));
+    const editing = otDraft && otDraft.businessId === biz.id;
+    const targets = o => [...o.buildingIds.map(id => S.building(id) ? esc(S.building(id).name) + ' (whole building)' : null),
+      ...o.thermostatIds.map(id => { const t = S.thermostat(id); return t ? esc((t.buildingId ? S.buildingOf(t).name + ' / ' : '') + t.name) : null; })]
+      .filter(Boolean).join(', ') || 'Nothing';
+    return `<div class="row-between section-head"><h2 class="section-title">One-time schedules</h2>
+        ${canCreate && !editing ? `<button class="btn small" data-action="ot-new" data-biz="${biz.id}">+ New one-time schedule</button>` : ''}</div>
+      <p class="hint">Hold a temperature for a set time, like an event or a holiday. It overrides the normal schedule
+        from start to end, then the thermostats go back to their schedule and it's deleted.</p>
+      ${editing ? oneTimeForm(biz) : ''}
+      <div class="grid">${list.map(o => {
+        const running = o.start <= now;
+        const n = S.oneTimeTargets(o).length;
+        const can = canManageOneTime(o);
+        return `<div class="card pad scard">
+          <div class="row-between"><h3>${esc(o.name)}</h3>${running ? badge('Running now', 'hold') : badge('Upcoming', 'muted')}</div>
+          <p class="muted small">${UI.dateTime(o.start)} – ${UI.dateTime(o.end)}</p>
+          <div class="scard-temps"><span><span class="label">Hold at</span>${UI.temp(o.heat)} – ${UI.temp(o.cool)}</span></div>
+          <p class="small">${targets(o)} · ${plural(n, 'thermostat')}</p>
+          ${can ? `<div class="actions">
+            ${running ? '' : `<button class="btn small ghost" data-action="ot-edit" data-id="${o.id}">Edit</button>`}
+            <button class="btn small ghost danger" data-action="ot-delete" data-id="${o.id}">${running ? 'End now' : 'Delete'}</button>
+          </div>` : ''}</div>`;
+      }).join('') || (editing ? '' : `<div class="empty">No one-time schedules coming up.</div>`)}</div>`;
+  }
+
+  function oneTimeForm(biz) {
+    const u = S.currentUser();
+    const d = otDraft;
+    const blds = S.state.buildings.filter(b => b.businessId === biz.id && Perm.canControl(u, b));
+    return `<div class="card pad user-form">
+      <h3>${d.id ? 'Edit one-time schedule' : 'New one-time schedule'}</h3>
+      <div class="form-grid">
+        <label class="field">Name<input class="input" id="ot-name" placeholder="e.g. Saturday open house" value="${esc(d.name)}"></label>
+        <label class="field">Start<input class="input" type="datetime-local" id="ot-start" value="${localInput(d.start)}"></label>
+        <label class="field">End<input class="input" type="datetime-local" id="ot-end" value="${localInput(d.end)}"></label>
+        <label class="field">Heat to<input class="input num-input" type="number" min="45" max="90" id="ot-heat" value="${d.heat}"></label>
+        <label class="field">Cool to<input class="input num-input" type="number" min="50" max="95" id="ot-cool" value="${d.cool}"></label>
+      </div>
+      <div class="label">Where: tick a whole building, or single thermostats</div>
+      ${blds.map(b => {
+        const whole = d.buildingIds.includes(b.id);
+        return `<div class="assign-bld"><label class="check assign-name"><input type="checkbox" data-ot-bld="${b.id}"${whole ? ' checked' : ''}>
+            ${esc(b.name)} <span class="muted small">(whole building)</span></label>
+          ${whole ? '' : `<div class="checks">${S.thermostatsIn(b.id).map(t => `<label class="check">
+            <input type="checkbox" data-ot-t="${t.id}"${d.thermostatIds.includes(t.id) ? ' checked' : ''}> ${esc(t.name)}</label>`).join('')}</div>`}
+        </div>`;
+      }).join('')}
+      <div class="actions">
+        <button class="btn primary" data-action="ot-save">Save</button>
+        <button class="btn ghost" data-action="ot-cancel">Cancel</button>
+      </div></div>`;
+  }
+
+  // Copies the form's inputs into otDraft.
+  function readOneTimeForm() {
+    const ms = id => (val(id) ? new Date(val(id)).getTime() : NaN);
+    Object.assign(otDraft, { name: val('ot-name').trim(), start: ms('ot-start'), end: ms('ot-end'),
+      heat: Number(val('ot-heat')), cool: Number(val('ot-cool')),
+      buildingIds: [...document.querySelectorAll('[data-ot-bld]:checked')].map(c => c.dataset.otBld),
+      thermostatIds: [...document.querySelectorAll('[data-ot-t]:checked')].map(c => c.dataset.otT) });
   }
 
   function blankSchedule() {
@@ -777,6 +857,36 @@ window.Views = (function () {
       UI.toast('Removed ' + x.email);
     },
 
+    'ot-new': el => {
+      const start = Math.ceil(Date.now() / 3600000) * 3600000;  // next whole hour
+      otDraft = { id: null, businessId: el.dataset.biz, name: '', heat: 70, cool: 74, start, end: start + 4 * 3600000,
+        buildingIds: [], thermostatIds: [] };
+      return 'rerender';
+    },
+    'ot-edit': el => { otDraft = clone(S.state.oneTimeSchedules.find(o => o.id === el.dataset.id)); return 'rerender'; },
+    'ot-cancel': () => { otDraft = null; return 'rerender'; },
+    'ot-save': async () => {
+      readOneTimeForm();
+      const d = otDraft;
+      if (!d.name) throw new Error('Give the one-time schedule a name.');
+      if (!Number.isFinite(d.start) || !Number.isFinite(d.end)) throw new Error('Enter a start and an end time.');
+      if (!d.buildingIds.length && !d.thermostatIds.length) throw new Error('Choose at least one building or thermostat.');
+      // Thermostats inside a whole building are already covered.
+      d.thermostatIds = d.thermostatIds.filter(id => !d.buildingIds.includes(S.thermostat(id).buildingId));
+      otDraft = null;  // the save re-renders the page; close the form unless it fails
+      try { await S.actions.saveOneTime(clone(d)); } catch (e) { otDraft = d; throw e; }
+      UI.toast(d.start <= Date.now() ? `"${d.name}" is running now` : `"${d.name}" scheduled`);
+    },
+    'ot-delete': async el => {
+      const o = S.state.oneTimeSchedules.find(x => x.id === el.dataset.id);
+      const running = o.start <= Date.now();
+      if (el.dataset.confirm !== 'yes') {
+        el.dataset.confirm = 'yes'; el.textContent = running ? 'Click again: back to normal schedule' : 'Click again to delete'; return 'dirty';
+      }
+      await S.actions.deleteOneTime(o.id);
+      UI.toast(running ? `"${o.name}" ended; back on schedule` : `"${o.name}" deleted`);
+    },
+
     'key-new': el => { keyDraft = { businessId: el.dataset.biz, name: '', role: 'viewer', buildingIds: [] }; shownKey = null; return 'rerender'; },
     'key-cancel': () => { keyDraft = null; return 'rerender'; },
     'key-create': async () => {
@@ -865,6 +975,7 @@ window.Views = (function () {
       userDraft.buildingIds = [...document.querySelectorAll('[data-uf-bld]:checked')].map(c => c.dataset.ufBld);
       return 'rerender';
     }
+    if (otDraft && el.dataset.otBld) { readOneTimeForm(); return 'rerender'; }
     if (keyDraft && el.id === 'kf-role') {
       keyDraft.name = val('kf-name'); keyDraft.role = el.value;
       keyDraft.buildingIds = [...document.querySelectorAll('[data-kf-bld]:checked')].map(c => c.dataset.kfBld);
@@ -872,7 +983,7 @@ window.Views = (function () {
     }
   }
 
-  function resetDrafts() { schedDraft = null; userDraft = null; shownToken = null; keyDraft = null; shownKey = null; }
+  function resetDrafts() { schedDraft = null; userDraft = null; shownToken = null; otDraft = null; keyDraft = null; shownKey = null; }
 
   return { overview, buildingPage, schedulesPage, scheduleEditPage, thermostatPage, usersPage, setupPage, activityPage,
     handlers, onInput, resetDrafts };

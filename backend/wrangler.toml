@@ -16,3 +16,7 @@ PLATFORM_TENANT_ID = "a00aac50-8304-4dfc-af43-11f2b9f679ad"
 PLATFORM_ADMIN_EMAILS = "justin@pipelineequipment.com,justin@triplehtech.com"
 # Comma-separated origins allowed to call the API (the dashboard's address).
 ALLOWED_ORIGINS = "http://localhost:8788,https://thermohub-web.thermohub-api.workers.dev"
+
+[triggers]
+# Every minute: start and end one-time schedules.
+crons = ["* * * * *"]

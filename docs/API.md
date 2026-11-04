@@ -54,6 +54,17 @@ every 15 seconds, so polling more often than that gains nothing.
 
 Changes reach the thermostat within about 15 seconds.
 
+### One-time schedules
+
+Hold setpoints on whole buildings and/or single thermostats from a start to an end time; afterwards they go back to their
+schedule and the one-time schedule is deleted. Upcoming and running ones are in `GET /api/state` as `oneTimeSchedules`.
+
+| Request | Body | Does |
+|---|---|---|
+| `POST /api/one-time` | `{ "businessId": "...", "name": "Open house", "heat": 68, "cool": 74, "start": 1793850000000, "end": 1793878800000, "buildingIds": ["..."], "thermostatIds": ["..."] }` | Creates one. It starts within a minute of `start` (at once if `start` has passed). Up to 31 days long. |
+| `PUT /api/one-time/<id>` | same, without `businessId` | Changes one that hasn't started yet. |
+| `DELETE /api/one-time/<id>` | none | Deletes it; if running, its thermostats go back to their schedule. |
+
 ## Example
 
 ```

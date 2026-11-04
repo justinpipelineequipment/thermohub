@@ -3,6 +3,7 @@ import { HttpError, json, readJson } from './util.js';
 import { authenticateUser, authenticateHub } from './auth.js';
 import * as U from './user-api.js';
 import * as H from './hub-api.js';
+import * as O from './one-time.js';
 
 const ID = '([\\w-]+)';
 const r = (method, path, handler, auth = 'user') => [method, new RegExp(`^${path}$`), handler, auth];
@@ -26,6 +27,10 @@ const ROUTES = [
   r('POST', '/api/users', U.createUser),
   r('PUT', `/api/users/${ID}`, U.updateUser),
   r('DELETE', `/api/users/${ID}`, U.deleteUser),
+
+  r('POST', '/api/one-time', O.createOneTime),
+  r('PUT', `/api/one-time/${ID}`, O.updateOneTime),
+  r('DELETE', `/api/one-time/${ID}`, O.deleteOneTime),
 
   r('POST', '/api/api-keys', U.createApiKey),
   r('DELETE', `/api/api-keys/${ID}`, U.deleteApiKey),
@@ -75,5 +80,10 @@ export default {
       if (status === 500) console.error(e);
       return json({ error: status === 500 ? 'Server error.' : e.message }, status, cors);
     }
+  },
+
+  // Cron trigger (wrangler.toml): starts and ends one-time schedules.
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(O.runOneTimeSchedules(env));
   },
 };

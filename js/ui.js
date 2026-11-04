@@ -36,7 +36,8 @@ window.UI = (function () {
     if (!e.hold) return e.source === 'occupied' ? badge('Schedule: occupied', 'ok') : badge('Schedule: after hours', 'muted');
     if (e.hold.type === 'motion') return badge('Motion override ' + until(e.hold.until), 'motion');
     if (e.hold.type === 'local') return badge('Changed at thermostat ' + until(e.hold.until), 'hold');
-    return badge('Manual hold ' + until(e.hold.until), 'hold');
+    const oneTime = e.hold.by && e.hold.by.startsWith('One-time: ');  // set by a one-time schedule
+    return badge((oneTime ? e.hold.by : 'Manual hold') + ' ' + until(e.hold.until), 'hold');
   }
 
   function equipBadge(t) {

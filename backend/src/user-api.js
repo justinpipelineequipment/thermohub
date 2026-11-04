@@ -2,6 +2,7 @@
 import { HttpError, newId, randomToken, sha256Hex, parse } from './util.js';
 import * as P from './perm.js';
 import { API_KEY_PREFIX } from './auth.js';
+import { oneTimeOut } from './one-time.js';
 
 const HUB_ONLINE_MS = 2 * 60 * 1000;
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -38,14 +39,14 @@ function thermostatOut(r) {
 // ---------- helpers ----------
 const placeholders = n => Array(n).fill('?').join(',');
 
-async function all(env, sql, ...args) {
+export async function all(env, sql, ...args) {
   return (await env.DB.prepare(sql).bind(...args).all()).results;
 }
 
-const auditStmt = (env, bizId, who, text, tId = null) =>
+export const auditStmt = (env, bizId, who, text, tId = null) =>
   env.DB.prepare('INSERT INTO audit (ts, business_id, user_name, text, thermostat_id) VALUES (?, ?, ?, ?, ?)')
     .bind(Date.now(), bizId, who, text, tId);
-const bumpStmt = (env, bizId) =>
+export const bumpStmt = (env, bizId) =>
   env.DB.prepare('UPDATE businesses SET config_version = config_version + 1 WHERE id = ?').bind(bizId);
 
 async function getBusiness(env, id) {
@@ -53,7 +54,7 @@ async function getBusiness(env, id) {
   if (!r) throw new HttpError(404, 'Business not found.');
   return r;
 }
-async function getBuilding(env, id) {
+export async function getBuilding(env, id) {
   const r = await env.DB.prepare('SELECT * FROM buildings WHERE id = ?').bind(id).first();
   if (!r) throw new HttpError(404, 'Building not found.');
   return buildingOut(r);
@@ -63,7 +64,7 @@ async function getSchedule(env, id) {
   if (!r) throw new HttpError(404, 'Schedule not found.');
   return scheduleOut(r);
 }
-async function getThermostat(env, id) {
+export async function getThermostat(env, id) {
   const r = await env.DB.prepare('SELECT * FROM thermostats WHERE id = ?').bind(id).first();
   if (!r) throw new HttpError(404, 'Thermostat not found.');
   const b = r.building_id ? await getBuilding(env, r.building_id) : null;
@@ -166,6 +167,9 @@ export async function state({ env, user, url }) {
     thermostats,
     users: uRows.filter(r => P.canManageUsers(user, r.business_id)).map(userOut),
     apiKeys: kRows.filter(r => P.canManageApiKeys(user, r.business_id)).map(apiKeyOut),
+    oneTimeSchedules: (await all(env, `SELECT * FROM one_time_schedules WHERE business_id ${inList} AND end_ts > ? ORDER BY start_ts`,
+      ...ids, Date.now())).map(oneTimeOut).filter(o => o.buildingIds.some(id => visible.has(id))
+      || o.thermostatIds.some(id => thermostats.some(t => t.id === id))),
     audit: aRows.map(r => ({ ts: r.ts, businessId: r.business_id, userName: r.user_name, text: r.text, thermostatId: r.thermostat_id })),
     serverTime: Date.now(),
   };
