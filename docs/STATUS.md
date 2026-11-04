@@ -60,7 +60,10 @@ platform admin. Matt@squareonecompassion.com added; admin consent for squareonec
 manage users/keys/hubs). Integrator guide: `docs/API.md`. Deployed; SquareOne's integrator is the first to need one.
 One-time schedules (Schedules page): setpoints on buildings/thermostats from start to end. The API's every-minute cron
 (`backend/src/one-time.js`) puts a manual hold (until the end) on each target at the start and deletes the schedule
-after it ends. No hub change needed. Local test: `npx wrangler dev --test-scheduled`, then GET `/cdn-cgi/handler/scheduled`.
+after it ends. Local test: `npx wrangler dev --test-scheduled`, then GET `/cdn-cgi/handler/scheduled`.
+For an integrator (Interactive, booking sync): externalRef (upsert/delete by ref), `recover` early start, ISO times,
+`GET /api/one-time`; notes in `docs/API.md`. Hub 0.2.0 gets upcoming one-offs in its config and starts them itself when
+it can't reach the cloud (`engine.py _one_times`). Installer built 2026-11-04; **not yet installed on JUSTIN-PC**.
 Next (later): Rovsun 3-zone mini split (Tuya-based). Plan: re-pair the 3 heads into Smart Life, get local keys via a
 Tuya IoT developer account, then add a Tuya local driver to the hub (each head = one thermostat, no motion).
 Ideas: email on new alert (paused; sender will be Microsoft 365 via Graph, recipients/triggers not decided); hub-side detection (running a long time without the temperature moving).

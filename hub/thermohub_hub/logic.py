@@ -142,6 +142,47 @@ def apply_local_change(t, sched, now_ms, heat, cool):
             + ('' if asked == got else f' ({asked} requested; limit is {d}° from schedule)'))
 
 
+# ---------- one-time schedules ----------
+# The cloud starts these (backend/src/one-time.js); the hub starts them itself only when it can't reach the cloud.
+MAX_ONE_TIME_RECOVERY_MIN = 120
+
+
+def one_time_key(o):
+    """Identifies one run of a one-time schedule; a moved one (new times) is a new run."""
+    return f"{o['id']}:{o['start']}:{o['end']}"
+
+
+def recovery_minutes(t, heat, cool):
+    """Minutes to reach the setpoints from the current temperature at the learned rate."""
+    if t.mode == 'off' or t.temp is None:
+        return 0
+    deg, rate = 0, 1
+    if t.temp > cool and t.mode != 'heat':
+        deg, rate = t.temp - cool, t.rates['cool']
+    elif t.temp < heat and t.mode != 'cool':
+        deg, rate = heat - t.temp, t.rates['heat']
+    return min(MAX_ONE_TIME_RECOVERY_MIN, math.ceil(deg / rate * 60))
+
+
+def one_time_due(o, t, now_ms):
+    """Should this one-time schedule start on the thermostat now? At its start, or earlier with recover (to be at
+    temperature by the start), but an early start waits while another one-time schedule still holds the thermostat."""
+    if now_ms >= o['end']:
+        return False
+    if now_ms >= o['start']:
+        return True
+    if not o.get('recover') or now_ms < o['start'] - recovery_minutes(t, o['heat'], o['cool']) * 60000:
+        return False
+    h = active_hold(t, now_ms)
+    return not (h and h.get('oneTimeId') and h['oneTimeId'] != o['id'])
+
+
+def one_time_hold(o):
+    """The same hold the cloud puts on."""
+    return {'type': 'manual', 'heat': o['heat'], 'cool': o['cool'], 'until': o['end'], 'by': f"One-time: {o['name']}",
+            'oneTimeId': o['id']}
+
+
 def apply_recovery(t, sched, now_ms, index, count):
     """Starts smart recovery when it's time. Returns an audit message when recovery starts."""
     if t.recovering and (now_ms >= t.recovering or is_scheduled_occupied(sched, now_ms)

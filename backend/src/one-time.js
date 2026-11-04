@@ -1,6 +1,7 @@
 // One-time schedules: hold given setpoints on buildings / thermostats from a start to an end time.
 // The API's once-a-minute timer (runOneTimeSchedules) puts a manual hold, ending at the end time, on each target when it
-// starts, and deletes the schedule once it has ended. The hub needs nothing new: it already runs holds.
+// starts, and deletes the schedule once it has ended. The hub also gets upcoming ones in its config and starts them
+// itself if it can't reach the cloud at the time (hub/thermohub_hub/engine.py _one_times).
 // Outside systems tag their entries with externalRef (unique per business) to find, update and delete them.
 import { HttpError, newId, parse } from './util.js';
 import * as P from './perm.js';
@@ -171,6 +172,7 @@ async function insert(env, user, bizId, o) {
       external_ref, recover, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, bizId, o.name,
       o.heat, o.cool, o.start, o.end, JSON.stringify(o.buildingIds), JSON.stringify(o.thermostatIds), o.externalRef,
       o.recover ? 1 : 0, user.name, Date.now()),
+    bumpStmt(env, bizId),  // the hub keeps upcoming ones, so they start even if it's offline then
     auditStmt(env, bizId, user.name, `Created one-time schedule "${o.name}"`),
   ]);
   await startIfDue(env, await getOneTime(env, id), Date.now());
@@ -183,7 +185,8 @@ async function change(env, user, r, o) {
     throw new HttpError(409, `Another one-time schedule already has externalRef "${o.externalRef}".`);
   }
   await env.DB.batch([
-    ...(r.started ? [releaseStmt(env, r), bumpStmt(env, r.business_id)] : []),
+    ...(r.started ? [releaseStmt(env, r)] : []),
+    bumpStmt(env, r.business_id),
     env.DB.prepare(`UPDATE one_time_schedules SET name = ?, heat = ?, cool = ?, start_ts = ?, end_ts = ?, building_ids = ?,
       thermostat_ids = ?, external_ref = ?, recover = ?, started = 0 WHERE id = ?`).bind(o.name, o.heat, o.cool, o.start, o.end,
       JSON.stringify(o.buildingIds), JSON.stringify(o.thermostatIds), o.externalRef, o.recover ? 1 : 0, r.id),
@@ -195,7 +198,8 @@ async function change(env, user, r, o) {
 async function remove(env, user, r) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM one_time_schedules WHERE id = ?').bind(r.id),
-    ...(r.started ? [releaseStmt(env, r), bumpStmt(env, r.business_id)] : []),
+    ...(r.started ? [releaseStmt(env, r)] : []),
+    bumpStmt(env, r.business_id),
     auditStmt(env, r.business_id, user.name, r.started
       ? `Ended one-time schedule "${r.name}" early; its thermostats are back on schedule` : `Deleted one-time schedule "${r.name}"`),
   ]);

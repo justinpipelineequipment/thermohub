@@ -116,11 +116,13 @@ Merging overlapping bookings on your side is still simplest and recommended.
 
 ### If the hub is offline at the start time
 
-The one-off is kept in the cloud and sent to the site's hub as a hold when it starts. If the hub's internet connection is
-down at that moment, the hub applies it as soon as it reconnects (if it hasn't ended by then). Once received, the hub runs
-it to its end time even if the internet drops again, and ends it on time.
-The hub does not yet keep upcoming one-offs ahead of time, so an outage that starts before a one-off's start time and
-lasts past it delays that one-off until the hub reconnects.
+The site's hub receives each one-off as soon as it's created or changed, and keeps upcoming ones (it also keeps them
+through a restart). Normally the cloud starts a one-off. If the hub can't reach the cloud at the start time, the hub
+starts it itself, on time and with the same settings, including a `recover` early start based on its own readings. It
+then ends it on time.
+Changes or cancellations made while the hub is offline reach it when it reconnects. A one-off cancelled during the outage
+is then taken off.
+(This needs hub software 0.2.0 or later, shown on the dashboard's Setup page.)
 
 ### Example
 

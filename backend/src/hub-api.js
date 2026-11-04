@@ -2,6 +2,7 @@
 //   GET  /hub/config  -> schedules + desired thermostat settings (fetch when configVersion changes)
 //   POST /hub/report  -> current thermostat readings and hub-side events (motion overrides, recovery)
 import { HttpError, newId, parse } from './util.js';
+import { oneTimeOut } from './one-time.js';
 
 const EQUIPMENT = ['idle', 'heating', 'cooling'];
 const MOTION_KEEP_MS = 366 * 86400000;
@@ -32,11 +33,23 @@ function cleanState(s) {
   };
 }
 
+// Upcoming and running one-time schedules, with their thermostats, so the hub can start them itself if it's offline then.
+async function oneTimesFor(env, bizId, tRows) {
+  const rows = (await env.DB.prepare('SELECT * FROM one_time_schedules WHERE business_id = ? AND end_ts > ?')
+    .bind(bizId, Date.now()).all()).results;
+  return rows.map(r => {
+    const o = oneTimeOut(r);
+    return { id: o.id, name: o.name, heat: o.heat, cool: o.cool, start: o.start, end: o.end, recover: o.recover,
+      thermostatIds: tRows.filter(t => o.thermostatIds.includes(t.id) || o.buildingIds.includes(t.building_id)).map(t => t.id) };
+  });
+}
+
 export async function config({ env, hub }) {
   const [sRows, tRows] = await Promise.all([
     env.DB.prepare('SELECT * FROM schedules WHERE business_id = ?').bind(hub.businessId).all(),
     env.DB.prepare('SELECT * FROM thermostats WHERE business_id = ?').bind(hub.businessId).all(),
   ]);
+  const oneTimes = await oneTimesFor(env, hub.businessId, tRows.results);
   await env.DB.prepare('UPDATE businesses SET hub_last_seen = ? WHERE id = ?').bind(Date.now(), hub.businessId).run();
   return {
     configVersion: hub.configVersion,
@@ -45,6 +58,7 @@ export async function config({ env, hub }) {
       id: r.id, entity: r.entity, name: r.name, buildingId: r.building_id, scheduleId: r.schedule_id,
       mode: r.mode, hold: r.hold ? JSON.parse(r.hold) : null, holdSeq: r.hold_seq,
     })),
+    oneTimes,
   };
 }
 

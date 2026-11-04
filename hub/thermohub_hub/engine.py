@@ -43,16 +43,19 @@ class Thermo:
         self.alert_checked = 0       # ms of last alert read
         self.missed = 0              # polls in a row the thermostat didn't answer
         self.offline_since = None    # ms it stopped answering (after OFFLINE_AFTER misses)
+        self.one_time_done = []      # one-time schedule runs already put on (logic.one_time_key)
 
     def to_saved(self):
         return {'hold': self.hold, 'holdSeq': self.hold_seq, 'recovering': self.recovering, 'mode': self.mode,
-                'alert': self.alert, 'alertSince': self.alert_since, 'lastMotion': self.last_motion}
+                'alert': self.alert, 'alertSince': self.alert_since, 'lastMotion': self.last_motion,
+                'oneTimeDone': self.one_time_done}
 
     def load_saved(self, d):
         self.hold, self.hold_seq = d.get('hold'), d.get('holdSeq')
         self.recovering, self.mode = d.get('recovering'), d.get('mode', 'auto')
         self.alert, self.alert_since = d.get('alert'), d.get('alertSince')
         self.last_motion = d.get('lastMotion')
+        self.one_time_done = d.get('oneTimeDone') or []
 
     def report(self):
         return {'entity': self.entity, 'name': self.name, 'model': self.model, 'state': {
@@ -128,6 +131,8 @@ class Engine:
         sched = self._schedule(cfg.get('scheduleId')) if cfg else logic.NO_SCHEDULE
         if t.hold and t.hold.get('until') and t.hold['until'] <= now:
             t.hold = None
+        if cfg:
+            self._one_times(t, cfg, now)
         if sched is logic.NO_SCHEDULE and not logic.active_hold(t, now):
             t.in_sync = False
             return  # unassigned: report only, leave the thermostat's own settings alone
@@ -155,6 +160,29 @@ class Engine:
             log.info('Set %s: mode %s, heat %s, cool %s (%s)', t.entity, *desired, e['source'])
         except Exception as ex:  # noqa: BLE001
             log.warning('Writing %s failed: %s', t.entity, ex)
+
+    def _one_times(self, t, cfg, now):
+        """One-time schedules on this thermostat. The cloud normally starts them, as a hold from the dashboard. The hub
+        keeps upcoming ones from its config and starts them itself when it can't reach the cloud, so they still start
+        on time. Each run starts once: a hold or Resume set during it isn't overridden."""
+        mine = [o for o in self.cache.data.get('oneTimes') or [] if cfg['id'] in o.get('thermostatIds', [])]
+        h = t.hold
+        done = {k for k in t.one_time_done if int(k.rsplit(':', 1)[1]) > now}  # forget ended runs
+        for o in mine:
+            if h and h.get('oneTimeId') == o['id'] and h.get('until') == o['end']:
+                done.add(logic.one_time_key(o))  # already on
+        if not self.status.get('cloudOk'):
+            for o in sorted(mine, key=lambda o: o['start']):  # overlapping: the latest start wins
+                key = logic.one_time_key(o)
+                if key in done or not logic.one_time_due(o, t, now):
+                    continue
+                t.hold = logic.one_time_hold(o)
+                done.add(key)
+                self.event(t, f'"{o["name"]}" started on {t.name} by the hub (no internet connection)', 'One-time schedule')
+        elif h and h.get('oneTimeId') and h['oneTimeId'] not in {o['id'] for o in mine} \
+                and (cfg.get('hold') or {}).get('oneTimeId') != h['oneTimeId']:
+            t.hold = None  # the hub started it while offline, and it was cancelled meanwhile
+        t.one_time_done = sorted(done)
 
     def _missed_poll(self, t, now, error):
         t.missed += 1
@@ -221,7 +249,8 @@ class Engine:
             events = list(self.events)
             version = await self.cloud.report([t.report() for t in self.thermos.values()], events)
             del self.events[:len(events)]
-            if version != self.cache.data.get('configVersion'):
+            # A config saved by hub 0.1 has no one-time schedules: fetch it again once.
+            if version != self.cache.data.get('configVersion') or 'oneTimes' not in self.cache.data:
                 self.cache.data = await self.cloud.config()
                 self.cache.save()
                 log.info('Loaded config version %s', self.cache.data.get('configVersion'))

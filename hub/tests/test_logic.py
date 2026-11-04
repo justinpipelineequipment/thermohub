@@ -118,6 +118,7 @@ class LocalChangeEngineTests(unittest.TestCase):
                     'mode': 'auto', 'hold': None, 'holdSeq': 0}
         self.eng.cache = SimpleNamespace(data={'schedules': [sched], 'thermostats': [self.cfg]})
         self.eng.events = []
+        self.eng.status = {'cloudOk': True}
         self.dev = SimThermostat(1)
         self.t = Thermo(self.dev.entity, 'X', 'ecobee')
         self.now = MON_9AM
@@ -157,6 +158,75 @@ class LocalChangeEngineTests(unittest.TestCase):
         self.step()
         self.step()
         self.assertEqual((self.dev.mode, self.t.hold), ('heat', None))
+
+
+class OneTimeTests(unittest.TestCase):
+    """One-time schedules: the hub starts them itself only when it can't reach the cloud."""
+
+    def setUp(self):
+        LocalChangeEngineTests.setUp(self)  # occupied hours, 70°–74°, hub in sync
+        self.eng.status = {'cloudOk': False}
+        self.ot = {'id': 'ots-1', 'name': 'Yoga', 'heat': 66, 'cool': 72, 'start': self.now + 10 * 60000,
+                   'end': self.now + 70 * 60000, 'recover': False, 'thermostatIds': ['t1']}
+        self.eng.cache.data['oneTimes'] = [self.ot]
+
+    step = LocalChangeEngineTests.step
+
+    def test_offline_starts_on_time_then_ends(self):
+        self.step(9)
+        self.assertEqual(self.dev.heat, 70)  # not yet
+        self.step(1)
+        self.assertEqual((self.dev.heat, self.dev.cool, self.t.hold['by']), (66, 72, 'One-time: Yoga'))
+        self.assertIn('started on X by the hub', self.eng.events[-1]['text'])
+        self.step(61)
+        self.assertEqual((self.t.hold, self.dev.heat), (None, 70))  # ended, back on schedule
+
+    def test_online_leaves_it_to_the_cloud(self):
+        self.eng.status = {'cloudOk': True}
+        self.step(11)
+        self.assertEqual((self.t.hold, self.dev.heat), (None, 70))
+
+    def test_resume_during_it_is_not_overridden(self):
+        self.step(11)
+        self.cfg['hold'], self.cfg['holdSeq'] = None, 1  # Resume (arrived before the connection dropped again)
+        self.step()
+        self.step()
+        self.assertEqual((self.t.hold, self.dev.heat), (None, 70))
+
+    def test_started_by_cloud_counts_as_done(self):
+        self.cfg['hold'], self.cfg['holdSeq'] = logic.one_time_hold(self.ot), 1
+        self.step(11)
+        self.t.hold = None  # e.g. resumed locally
+        self.step()
+        self.assertIsNone(self.t.hold)
+
+    def test_recover_starts_early_but_waits_for_a_running_one(self):
+        self.ot['recover'] = True  # starts in 10 min, to be at 66°–72°
+        self.t.rates = {'cool': 4, 'heat': 5}
+        self.t.temp = 72.5
+        self.assertEqual(logic.recovery_minutes(self.t, 66, 72), 8)  # 0.5° at 4°/h
+        self.assertFalse(logic.one_time_due(self.ot, self.t, self.now))  # 10 min ahead: too early
+        self.t.temp = 80.0
+        self.assertEqual(logic.recovery_minutes(self.t, 66, 72), 120)  # 8° at 4°/h
+        self.assertTrue(logic.one_time_due(self.ot, self.t, self.now))
+        self.t.hold = {'type': 'manual', 'heat': 70, 'cool': 74, 'until': self.now + 20 * 60000, 'oneTimeId': 'ots-0'}
+        self.assertFalse(logic.one_time_due(self.ot, self.t, self.now))  # early start waits for the running one
+        self.assertTrue(logic.one_time_due(self.ot, self.t, self.ot['start']))  # but not past its own start
+
+    def test_cancelled_while_offline_is_taken_off_when_back(self):
+        self.step(11)
+        self.assertEqual(self.dev.heat, 66)
+        self.eng.status = {'cloudOk': True}
+        self.eng.cache.data['oneTimes'] = []  # deleted meanwhile
+        self.step()
+        self.step()
+        self.assertEqual((self.t.hold, self.dev.heat), (None, 70))
+
+    def test_done_list_survives_restart(self):
+        self.step(11)
+        t2 = Thermo('climate.x', 'X', 'ecobee')
+        t2.load_saved(self.t.to_saved())
+        self.assertEqual(t2.one_time_done, [logic.one_time_key(self.ot)])
 
 
 class AlertTests(unittest.TestCase):
