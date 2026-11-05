@@ -65,8 +65,9 @@ For an integrator (Interactive, booking sync): externalRef (upsert/delete by ref
 `GET /api/one-time`; notes in `docs/API.md`. Hub 0.2.0 gets upcoming one-offs in its config and starts them itself when
 it can't reach the cloud (`engine.py _one_times`). Installed 2026-11-04 at both sites; SquareOne's hub is paired
 (no thermostats yet).
-Hub 0.2.1 (built 2026-11-04, **not installed yet**): reports the real model; pod1 is an ecobee Smart Thermostat Premium,
-ECB501, firmware 4.10.330052. Install it at SquareOne before pairing their thermostats.
+Hub 0.2.1 (built 2026-11-04): reports the real model; pod1 is an ecobee Smart Thermostat Premium, ECB501, firmware
+4.10.330052. Installed on JUSTIN-PC 2026-11-05; SquareOne still on 0.2.0 — install it there before pairing their
+thermostats.
 Next (later): Rovsun 3-zone mini split (Tuya-based). Plan: re-pair the 3 heads into Smart Life, get local keys via a
 Tuya IoT developer account, then add a Tuya local driver to the hub (each head = one thermostat, no motion).
 Ideas: email on new alert (paused; sender will be Microsoft 365 via Graph, recipients/triggers not decided); hub-side detection (running a long time without the temperature moving).
