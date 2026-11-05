@@ -109,6 +109,7 @@ class Engine:
             if t.offline_since:
                 self.event(t, f'{t.name} is responding again', 'Hub')
             t.missed, t.offline_since = 0, None
+            t.model = dev.model  # known only after the device's first read
             t.prev_reading, t.reading = t.reading, r
             t.temp, t.humidity, t.equipment = r['temp'], r['humidity'], r['equipment']
             t.occupied = bool(r['occupied'])
