@@ -61,10 +61,11 @@ def make_app(engine, devices, settings):
         for d in devices.list():
             t = engine.thermos.get(d.entity)
             r = t.reading if t else None
+            name = t.name if t else d.name  # the dashboard's name once the hub has synced
             reading = (f"{e(r['temp'])}° · {e(r['mode'])} · heat {e(r['heat'])}° / cool {e(r['cool'])}°"
                        f" · {'motion' if r['occupied'] else 'no motion'}") if r else '<span class="bad">not responding</span>'
-            rows.append(f"""<tr><td>{e(d.name)}<div class="muted">{e(d.entity)}</div></td><td>{reading}</td>
-<td><form class="inline" method="post" action="/unpair" onsubmit="return confirm('Unpair {e(d.name)}?')">
+            rows.append(f"""<tr><td>{e(name)}<div class="muted">{e(d.entity)}</div></td><td>{reading}</td>
+<td><form class="inline" method="post" action="/unpair" onsubmit="return confirm('Unpair {e(name)}?')">
 <input type="hidden" name="alias" value="{e(d.alias)}"><button class="secondary">Unpair</button></form></td></tr>""")
         table = (f'<table><tr><th>Thermostat</th><th>Now</th><th></th></tr>{"".join(rows)}</table>' if rows
                  else '<p class="muted">No thermostats paired yet.</p>')

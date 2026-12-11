@@ -126,6 +126,7 @@ class Engine:
     async def _control(self, dev, t, now):
         cfg = self._config_for(t.entity)
         if cfg:
+            t.name = cfg.get('name') or t.name  # follow renames made in the dashboard
             t.mode = cfg.get('mode') or 'auto'
             if cfg.get('holdSeq') != t.hold_seq:      # new hold / resume request from the dashboard
                 t.hold, t.hold_seq = cfg.get('hold'), cfg.get('holdSeq')
