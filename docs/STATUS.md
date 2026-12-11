@@ -73,7 +73,8 @@ Hub 0.2.2 (built 2026-12-11 on JUSTINROCKS11, venv in %LOCALAPPDATA%\ThermoHubBu
 events use the dashboard's thermostat names. Installed on one hub 2026-12-11.
 Hub 0.2.3 (built 2026-12-11): Find thermostats re-queries the network (mDNS PTR + TXT, 3x over ~5 s), so a thermostat
 put into pairing mode shows on the first try even if its announcement was missed. Built with --distpath
-%LOCALAPPDATA%\ThermoHubDist (OneDrive locks hub\dist). Installed 2026-12-11 at both sites (SquareOne included).
+%LOCALAPPDATA%\ThermoHubDist (OneDrive locks hub\dist). Installed 2026-12-11 at SquareOne (9 thermostats paired there 2026-12-11, no schedule profiles yet).
+Pipeline Equipment's hub still reports 0.2.1 (checked 2026-12-11).
 Next (later): Rovsun 3-zone mini split (Tuya-based). Plan: re-pair the 3 heads into Smart Life, get local keys via a
 Tuya IoT developer account, then add a Tuya local driver to the hub (each head = one thermostat, no motion).
 Ideas: email on new alert (paused; sender will be Microsoft 365 via Graph, recipients/triggers not decided); hub-side detection (running a long time without the temperature moving).
