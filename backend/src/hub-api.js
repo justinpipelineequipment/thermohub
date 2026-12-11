@@ -66,14 +66,27 @@ export async function report({ env, hub, body }) {
   if (!body || typeof body !== 'object') throw new HttpError(400, 'Report body missing.');
   const now = Date.now();
   const list = Array.isArray(body.thermostats) ? body.thermostats.slice(0, 500) : [];
-  const rows = (await env.DB.prepare('SELECT id, entity, state FROM thermostats WHERE business_id = ?')
-    .bind(hub.businessId).all()).results;
+  const [rows, open] = await Promise.all([
+    env.DB.prepare('SELECT id, entity, name, state FROM thermostats WHERE business_id = ?').bind(hub.businessId).all(),
+    env.DB.prepare('SELECT thermostat_id, MIN(start_ts) AS start_ts FROM motion WHERE business_id = ? AND end_ts IS NULL GROUP BY thermostat_id')
+      .bind(hub.businessId).all(),
+  ]).then(([a, b]) => [a.results, b.results]);
   const existing = new Map(rows.map(r => [r.entity, r.id]));
+  const names = new Map(rows.map(r => [r.id, r.name]));
   const wasOccupied = new Map(rows.map(r => [r.id, !!(parse(r.state) || {}).occupied]));
+  const openSince = new Map(open.map(r => [r.thermostat_id, r.start_ts]));
 
   const stmts = [];
-  const motionStart = id => env.DB.prepare('INSERT INTO motion (business_id, thermostat_id, start_ts) VALUES (?, ?, ?)')
-    .bind(hub.businessId, id, now);
+  const audit = (id, text) => env.DB.prepare('INSERT INTO audit (ts, business_id, user_name, text, thermostat_id) VALUES (?, ?, ?, ?, ?)')
+    .bind(now, hub.businessId, 'Motion', text, id);
+  const motionStart = id => [
+    env.DB.prepare('INSERT INTO motion (business_id, thermostat_id, start_ts) VALUES (?, ?, ?)').bind(hub.businessId, id, now),
+    audit(id, `Motion detected at ${names.get(id)}`)];
+  const motionEnd = id => {
+    const mins = openSince.has(id) ? Math.max(1, Math.round((now - openSince.get(id)) / 60000)) : null;
+    return [env.DB.prepare('UPDATE motion SET end_ts = ? WHERE thermostat_id = ? AND end_ts IS NULL').bind(now, id),
+      audit(id, `Motion ended at ${names.get(id)}${mins ? ` (lasted ${mins < 60 ? mins + ' min' : (mins / 60).toFixed(1) + ' h'})` : ''}`)];
+  };
   for (const t of list) {
     const entity = str(t.entity, 200);
     if (!/^climate\.[a-z0-9_]+$/.test(entity)) continue;
@@ -84,20 +97,19 @@ export async function report({ env, hub, body }) {
     if (id) {
       stmts.push(env.DB.prepare('UPDATE thermostats SET state = ?, reported_at = ?, model = ? WHERE id = ?')
         .bind(state, now, model, id));
-      if (clean.occupied && !wasOccupied.get(id)) stmts.push(motionStart(id));
-      if (!clean.occupied && wasOccupied.get(id)) {
-        stmts.push(env.DB.prepare('UPDATE motion SET end_ts = ? WHERE thermostat_id = ? AND end_ts IS NULL').bind(now, id));
-      }
+      if (clean.occupied && !wasOccupied.get(id)) stmts.push(...motionStart(id));
+      if (!clean.occupied && wasOccupied.get(id)) stmts.push(...motionEnd(id));
     } else {
       const newIdValue = newId('t');
       const name = str(t.name || entity, 80);
       existing.set(entity, newIdValue);
+      names.set(newIdValue, name);
       stmts.push(
         env.DB.prepare('INSERT INTO thermostats (id, business_id, name, entity, model, state, reported_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
           .bind(newIdValue, hub.businessId, name, entity, model, state, now),
         env.DB.prepare('INSERT INTO audit (ts, business_id, user_name, text, thermostat_id) VALUES (?, ?, ?, ?, ?)')
           .bind(now, hub.businessId, 'Hub', `New thermostat found: ${name}. Assign it to a building.`, newIdValue));
-      if (clean.occupied) stmts.push(motionStart(newIdValue));
+      if (clean.occupied) stmts.push(...motionStart(newIdValue));
     }
   }
   if (Math.random() < 0.01) {  // ~every 25 min per hub is plenty for a one-year limit
