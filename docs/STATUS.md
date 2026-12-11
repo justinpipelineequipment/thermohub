@@ -13,6 +13,7 @@ Last updated 2026-10-29. Read this first when picking the project up on another 
 | Code | https://github.com/justinpipelineequipment/thermohub (private) |
 
 Platform admin: justin@pipelineequipment.com. Signed in successfully 2026-10-29.
+Also platform admins: justin@triplehtech.com, justin@squareonecompassion.com (added and deployed 2026-12-11).
 
 ## Deploying
 
