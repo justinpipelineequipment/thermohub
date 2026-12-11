@@ -157,15 +157,39 @@ class HomeKitDevices:
     def list(self):
         return list(self.thermostats.values())
 
+    def _query_network(self):
+        """Ask the network again for HomeKit devices and their current status (paired or not).
+
+        aiohomekit lists only what it has already heard, and the background browser re-asks rarely once it has
+        been running a while. A thermostat put into pairing mode announces its new status once; if that
+        multicast is missed (common on Wi-Fi), it stayed listed as paired until announced again.
+        """
+        from aiohomekit.zeroconf import HAP_TYPE_TCP, HAP_TYPE_UDP
+        from zeroconf import DNSOutgoing, DNSQuestion
+        from zeroconf.const import _CLASS_IN, _FLAGS_QR_QUERY, _TYPE_PTR, _TYPE_TXT
+
+        zc = self._zc.zeroconf
+        out = DNSOutgoing(_FLAGS_QR_QUERY)  # no known answers, so every device answers in full
+        for hap_type in (HAP_TYPE_TCP, HAP_TYPE_UDP):
+            out.add_question(DNSQuestion(hap_type, _TYPE_PTR, _CLASS_IN))
+            for ptr in zc.cache.async_all_by_details(hap_type, _TYPE_PTR, _CLASS_IN):
+                out.add_question(DNSQuestion(ptr.alias, _TYPE_TXT, _CLASS_IN))  # status flag lives in TXT
+        zc.async_send(out)
+
     async def discover(self):
         """Unpaired HomeKit thermostats visible on the network."""
         from aiohomekit.model.categories import Categories
 
-        found = []
+        for wait in (1, 1.5, 2.5):  # repeat in case a query or answer is lost; leave time for answers to resolve
+            self._query_network()
+            await asyncio.sleep(wait)
+        found, seen = [], []
         async for d in self.controller.async_discover():
             desc = d.description
+            seen.append(f"{desc.name} ({'paired' if d.paired else 'unpaired'}, category {int(desc.category)})")
             if not d.paired and desc.category == Categories.THERMOSTAT:
                 found.append({'id': desc.id, 'name': desc.name})
+        log.info('Find thermostats: HomeKit devices seen: %s', '; '.join(seen) or 'none')
         return sorted(found, key=lambda x: x['name'])
 
     async def pair(self, device_id, code, name):
