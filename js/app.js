@@ -148,7 +148,7 @@
   });
 
   main.addEventListener('input', ev => {
-    dirty = true;
+    if (!ev.target.dataset.filter) dirty = true;  // a search box isn't unsaved work: keep live updates on
     run(() => Views.onInput(ev.target));
   });
 

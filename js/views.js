@@ -764,17 +764,34 @@ window.Views = (function () {
   }
 
   // ---------- activity ----------
-  function activityPage() {
+  let activityQuery = '';  // search box text; kept across live re-renders
+  function activityList() {
     const ids = S.visibleBusinesses().map(b => b.id);
     const multi = ids.length > 1;
     const entries = S.state.audit.filter(a => ids.includes(a.businessId)).slice(0, 200);
+    if (!entries.length) return `<p class="muted">Nothing yet. Changes and motion overrides will show here.</p>`;
+    const words = activityQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = !words.length ? entries : entries.filter(a => {
+      const t = a.thermostatId && S.thermostat(a.thermostatId);
+      const hay = [UI.dateTime(a.ts), a.userName, a.text, t && t.name, multi && (S.business(a.businessId) || {}).name]
+        .filter(Boolean).join(' ').toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+    const count = `<p class="muted">${words.length ? `${shown.length} of ${entries.length} entries match.` : `${entries.length} most recent entries.`}</p>`;
+    if (!shown.length) return count;
+    return count + `<ul class="list">${shown.map(a =>
+      `<li><span class="muted nowrap">${UI.dateTime(a.ts)}</span>
+        · <strong>${esc(a.userName)}</strong>${multi ? ` <span class="muted">(${esc(S.business(a.businessId).name)})</span>` : ''}: ${esc(a.text)}</li>`).join('')}</ul>`;
+  }
+
+  function activityPage() {
     return {
       title: 'Activity', live: true,
       html: `<div class="page-head"><h1>Activity</h1><p class="sub">Every change and motion override, newest first.</p></div>
-        <div class="card pad">${entries.length ? `<ul class="list">${entries.map(a =>
-          `<li><span class="muted nowrap">${UI.dateTime(a.ts)}</span>
-            · <strong>${esc(a.userName)}</strong>${multi ? ` <span class="muted">(${esc(S.business(a.businessId).name)})</span>` : ''}: ${esc(a.text)}</li>`).join('')}</ul>`
-          : `<p class="muted">Nothing yet. Changes and motion overrides will show here.</p>`}</div>`,
+        <div class="card pad">
+          <input class="input activity-search" id="act-search" type="search" data-filter="activity"
+            placeholder="Search: thermostat, person, date or text" aria-label="Search activity" value="${esc(activityQuery)}">
+          <div id="act-list">${activityList()}</div></div>`,
     };
   }
 
@@ -954,6 +971,11 @@ window.Views = (function () {
   // Keep drafts in sync with typed input; some inputs act immediately.
   function onInput(el) {
     const ds = el.dataset;
+    if (ds.filter === 'activity') {  // update the list in place so the search box keeps focus
+      activityQuery = el.value;
+      document.getElementById('act-list').innerHTML = activityList();
+      return;
+    }
     if (ds.assign) {
       if (!el.value) return;
       const name = S.thermostat(ds.assign).name;
@@ -987,7 +1009,7 @@ window.Views = (function () {
     }
   }
 
-  function resetDrafts() { schedDraft = null; userDraft = null; shownToken = null; otDraft = null; keyDraft = null; shownKey = null; }
+  function resetDrafts() { activityQuery = ''; schedDraft = null; userDraft = null; shownToken = null; otDraft = null; keyDraft = null; shownKey = null; }
 
   return { overview, buildingPage, schedulesPage, scheduleEditPage, thermostatPage, usersPage, setupPage, activityPage,
     handlers, onInput, resetDrafts };

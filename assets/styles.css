@@ -135,6 +135,7 @@ main { flex: 1; min-width: 0; padding: 1.25rem 1.25rem 3rem; }
 .checks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-bottom: .75rem; }
 .actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0; }
 .toolbar { display: flex; justify-content: flex-end; margin-bottom: .75rem; min-height: 1px; }
+.activity-search { width: 100%; max-width: 420px; margin-bottom: .5rem; }
 .list { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: .4rem; }
 .list.plain { list-style: none; padding: 0; margin-bottom: .75rem; }
 .list.plain .label { display: inline-block; width: 90px; margin: 0; }
