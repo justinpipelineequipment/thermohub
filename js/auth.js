@@ -4,6 +4,7 @@ window.Auth = (function () {
   const SCOPE = 'openid profile email offline_access';
   const KEY = 'thermohub-auth';
   const PKCE_KEY = 'thermohub-pkce';
+  const PICK_KEY = 'thermohub-pick-account';  // set by sign-out: next sign-in shows the account picker
 
   const store = {
     get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } },
@@ -21,15 +22,20 @@ window.Auth = (function () {
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  async function signIn() {
+  // pickAccount: show Microsoft's account picker instead of silently using the account the PC or browser
+  // is already signed in with. Also used for the first sign-in after signing out.
+  async function signIn(pickAccount) {
     const verifier = randomString();
     const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     const state = randomString();
     store.set(PKCE_KEY, { verifier, state, hash: location.hash });
+    const pick = pickAccount || store.get(PICK_KEY);
+    store.del(PICK_KEY);
     const q = new URLSearchParams({
       client_id: CONFIG.ENTRA_CLIENT_ID, response_type: 'code', response_mode: 'query',
       redirect_uri: redirectUri(), scope: SCOPE, state,
       code_challenge: challenge, code_challenge_method: 'S256',
+      ...(pick ? { prompt: 'select_account' } : {}),
     });
     location.assign(`${AUTHORITY}/authorize?${q}`);
     return new Promise(() => {}); // the page navigates away
@@ -78,8 +84,15 @@ window.Auth = (function () {
 
   function signOut() {
     store.del(KEY);
+    store.set(PICK_KEY, true);
     location.assign(`${AUTHORITY}/logout?post_logout_redirect_uri=${encodeURIComponent(redirectUri())}`);
   }
 
-  return { handleRedirect, getToken, signOut };
+  // Sign in as someone else without signing the PC's Microsoft account out.
+  function switchUser() {
+    store.del(KEY);
+    return signIn(true);
+  }
+
+  return { handleRedirect, getToken, signOut, switchUser };
 })();

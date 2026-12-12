@@ -71,6 +71,7 @@
           `<option value="${x.id}"${x.id === u.id ? ' selected' : ''}>${esc(x.name)} — ${esc(Perm.ROLES[x.role])}</option>`).join('')}
         </select></label>`
       : `<span class="top-user">${esc(u.name)} <span class="muted">· ${esc(Perm.ROLES[u.role])}</span></span>
+         <button class="btn small ghost" id="switch-user" title="Sign in with a different Microsoft account">Switch user</button>
          <button class="btn small ghost" id="sign-out">Sign out</button>`;
     document.getElementById('top-controls').innerHTML = bizSelect + userBox;
   }
@@ -112,8 +113,12 @@
 
   function showFatal(msg) {
     document.getElementById('nav').innerHTML = '';
+    // Signed in with the wrong Microsoft account (e.g. the one Windows uses) → let them pick another.
     main.innerHTML = `<div class="empty"><h2>Can't open ${esc(CONFIG.APP_NAME)}</h2><p>${esc(msg)}</p>
-      <button class="btn" onclick="location.reload()">Try again</button></div>`;
+      <button class="btn" onclick="location.reload()">Try again</button>
+      ${CONFIG.DEMO_MODE ? '' : '<button class="btn primary" id="fatal-switch-user">Sign in as a different user</button>'}</div>`;
+    const sw = document.getElementById('fatal-switch-user');
+    if (sw) sw.addEventListener('click', () => Auth.switchUser());
   }
 
   S.subscribe(kind => {
@@ -162,6 +167,7 @@
   });
   document.getElementById('top-controls').addEventListener('click', ev => {
     if (ev.target.id === 'sign-out') Auth.signOut();
+    if (ev.target.id === 'switch-user') Auth.switchUser();
   });
 
   window.addEventListener('hashchange', () => {
