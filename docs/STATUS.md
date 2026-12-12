@@ -18,7 +18,11 @@ Also platform admins: justin@triplehtech.com, justin@squareonecompassion.com (ad
 ## Deploying
 
 - API: `cd backend; npx wrangler deploy` (settings in `backend/wrangler.toml`).
-- Dashboard: it is **not** linked to GitHub. Copy `index.html`, `assets/` and `js/` into an empty folder,
+- Hub installer download (public): https://thermohub-web.thermohub-api.workers.dev/downloads/ThermoHubHubSetup.exe
+  (also linked from Setup → Download hub installer). It's served by the dashboard Worker, so every dashboard deploy
+  must include `downloads/ThermoHubHubSetup.exe` (copy of `hub/Output/ThermoHubHubSetup.exe`) or the link breaks.
+  After building a new hub version, redeploy the dashboard to publish it.
+- Dashboard: it is **not** linked to GitHub. Copy `index.html`, `assets/`, `js/` and `downloads/` into an empty folder,
   then `npx wrangler deploy --config <toml>` with a toml of:
   ```toml
   name = "thermohub-web"

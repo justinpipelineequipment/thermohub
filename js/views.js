@@ -733,6 +733,7 @@ window.Views = (function () {
         <code class="token">${esc(token)}</code>Enter it in the hub's ThermoHub settings. Issuing a new token disconnects the old hub.</div>` : ''}
       <div class="actions">
         <button class="btn small" data-action="hub-pair" data-biz="${biz.id}">${biz.hub.paired ? 'Issue new hub token' : 'Pair a hub'}</button>
+        <a class="btn small ghost" href="downloads/ThermoHubHubSetup.exe" download>Download hub installer</a>
         ${CONFIG.DEMO_MODE ? `<button class="btn small ghost" data-action="hub-toggle" data-biz="${biz.id}">Demo: take hub ${biz.hub.online ? 'offline' : 'online'}</button>` : ''}
       </div>
 
