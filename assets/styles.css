@@ -102,6 +102,9 @@ main { flex: 1; min-width: 0; padding: 1.25rem 1.25rem 3rem; }
 .empty { padding: 3rem 1rem; text-align: center; color: var(--text-2); }
 .muted { color: var(--text-2); }
 .hint { color: var(--text-2); margin: 0 0 1rem; max-width: 70ch; }
+details.hint summary { cursor: pointer; color: var(--text); font-weight: 600; }
+details.hint ol { margin: .5rem 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .35rem; }
+details.hint p { margin: .25rem 0 0; }
 .label { display: block; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); margin: .75rem 0 .35rem; }
 .nowrap { white-space: nowrap; }
 .right { text-align: right; }

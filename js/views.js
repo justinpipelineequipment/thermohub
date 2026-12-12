@@ -736,6 +736,21 @@ window.Views = (function () {
         <a class="btn small ghost" href="downloads/ThermoHubHubSetup.exe" download>Download hub installer</a>
         ${CONFIG.DEMO_MODE ? `<button class="btn small ghost" data-action="hub-toggle" data-biz="${biz.id}">Demo: take hub ${biz.hub.online ? 'offline' : 'online'}</button>` : ''}
       </div>
+      <details class="hint"><summary>How to install or update the hub</summary>
+        <ol>
+          <li>On a Windows PC at the site that stays on, on the same network as the thermostats:
+            <a href="downloads/ThermoHubHubSetup.exe" download>download the hub installer</a> and run it.
+            If Windows warns about an unknown publisher, click <strong>More info → Run anyway</strong>.</li>
+          <li>New hub only: click <strong>${biz.hub.paired ? 'Issue new hub token' : 'Pair a hub'}</strong> above, copy the token,
+            and paste it on the hub's page at <code>http://localhost:8787</code> on that PC.
+            ${biz.hub.paired ? '(Issuing a new token disconnects the current hub, so skip this when just updating.)' : ''}</li>
+          <li>On the hub page, click <strong>Find thermostats to pair</strong>, then name each one and enter the
+            HomeKit code from its screen (Main Menu → Settings → HomeKit).</li>
+          <li>On each thermostat: Main Menu → Settings → Preferences → Hold Action → “Until I change it”.</li>
+          <li>Back here: place each new thermostat in a building and give it a schedule profile.</li>
+        </ol>
+        <p>Updating: just run the newest installer on the hub PC. Its token and pairings are kept.</p>
+      </details>
 
       <h3>Buildings</h3>
       <div class="setup-list">${blds.map(b => {
