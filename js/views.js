@@ -746,7 +746,8 @@ window.Views = (function () {
             ${biz.hub.paired ? '(Issuing a new token disconnects the current hub, so skip this when just updating.)' : ''}</li>
           <li>On the hub page, click <strong>Find thermostats to pair</strong>, then name each one and enter the
             HomeKit code from its screen (Main Menu → Settings → HomeKit).</li>
-          <li>On each thermostat: Main Menu → Settings → Preferences → Hold Action → “Until I change it”.</li>
+          <li>After pairing, on each thermostat set Main Menu → Preferences → Hold Action to “Until You change it”,
+            so it keeps the hub’s settings.</li>
           <li>Back here: place each new thermostat in a building and give it a schedule profile.</li>
         </ol>
         <p>Updating: just run the newest installer on the hub PC. Its token and pairings are kept.</p>
@@ -769,8 +770,8 @@ window.Views = (function () {
 
       <h3>New thermostats</h3>
       ${unplaced.length ? `<p class="hint">Found by the hub. Name each one and choose its building, then give it a schedule profile.</p>
-        <p class="hint"><strong>On each new thermostat:</strong> Main Menu → Settings → Preferences → Hold Action →
-          “Until I change it”. Otherwise the ecobee drops the hub’s settings after a while.</p>
+        <p class="hint"><strong>After pairing,</strong> on the thermostat set Main Menu → Preferences → Hold Action to
+          “Until You change it”, so it keeps the hub’s settings.</p>
         <div class="setup-list">${unplaced.map(t => `<div class="setup-row">
           <input class="input" id="tn-${t.id}" value="${esc(t.name)}" aria-label="Thermostat name">
           <select class="input" id="tb-${t.id}" aria-label="Building"><option value="">Choose building…</option>
@@ -974,7 +975,7 @@ window.Views = (function () {
       const buildingId = val('tb-' + id);
       if (!buildingId) throw new Error('Choose a building.');
       await S.actions.updateThermostat(id, { name: val('tn-' + id).trim(), buildingId });
-      UI.toast('Thermostat placed. Give it a schedule profile on the building’s Schedules tab, and set its Hold Action to “Until I change it” on the thermostat.');
+      UI.toast('Thermostat placed. Give it a schedule profile on the building’s Schedules tab, and on the thermostat set Main Menu → Preferences → Hold Action to “Until You change it”.');
     },
     't-edit': async el => {
       const id = el.dataset.id;

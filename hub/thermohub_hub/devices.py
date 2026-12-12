@@ -176,21 +176,50 @@ class HomeKitDevices:
                 out.add_question(DNSQuestion(ptr.alias, _TYPE_TXT, _CLASS_IN))  # status flag lives in TXT
         zc.async_send(out)
 
-    async def discover(self):
-        """Unpaired HomeKit thermostats visible on the network."""
-        from aiohomekit.model.categories import Categories
+    def _cached_services(self):
+        """HomeKit services as the network last described them, read straight from the zeroconf cache.
 
-        for wait in (1, 1.5, 2.5):  # repeat in case a query or answer is lost; leave time for answers to resolve
+        aiohomekit's own list only changes when the browser reports an update, which can lag behind the cache;
+        the cache always holds the newest TXT record (and so the newest paired/unpaired flag)."""
+        from aiohomekit.zeroconf import HAP_TYPE_TCP, HAP_TYPE_UDP, HomeKitService
+        from zeroconf.asyncio import AsyncServiceInfo
+        from zeroconf.const import _CLASS_IN, _TYPE_PTR
+
+        zc = self._zc.zeroconf
+        services = {}
+        for hap_type in (HAP_TYPE_TCP, HAP_TYPE_UDP):
+            for ptr in zc.cache.async_all_by_details(hap_type, _TYPE_PTR, _CLASS_IN):
+                try:
+                    info = AsyncServiceInfo(hap_type, ptr.alias)
+                    if info.load_from_cache(zc):
+                        desc = HomeKitService.from_service_info(info)
+                        services[desc.id.lower()] = desc
+                except Exception:  # noqa: BLE001 - skip anything that isn't a valid HomeKit record
+                    continue
+        return services
+
+    async def discover(self, quick=False):
+        """HomeKit thermostats on the network that this hub has not paired.
+
+        Each has 'unpaired': False when the thermostat still says it is paired. Its status may simply not have
+        reached us yet, so the page still offers to pair it; the thermostat refuses if it really is paired."""
+        from aiohomekit.model.categories import Categories
+        from aiohomekit.model.status_flags import StatusFlags
+
+        for wait in ((1,) if quick else (1, 1.5, 2.5)):  # repeat in case a query or answer is lost
             self._query_network()
             await asyncio.sleep(wait)
+        services = {d.description.id.lower(): d.description async for d in self.controller.async_discover()}
+        services.update(self._cached_services())
         found, seen = [], []
-        async for d in self.controller.async_discover():
-            desc = d.description
-            seen.append(f"{desc.name} ({'paired' if d.paired else 'unpaired'}, category {int(desc.category)})")
-            if not d.paired and desc.category == Categories.THERMOSTAT:
-                found.append({'id': desc.id, 'name': desc.name})
-        log.info('Find thermostats: HomeKit devices seen: %s', '; '.join(seen) or 'none')
-        return sorted(found, key=lambda x: x['name'])
+        for dev_id, desc in services.items():
+            unpaired = bool(desc.status_flags & StatusFlags.UNPAIRED)
+            seen.append(f"{desc.name} ({'unpaired' if unpaired else 'paired'}, category {int(desc.category)})")
+            if desc.category == Categories.THERMOSTAT and dev_id not in self.thermostats:
+                found.append({'id': desc.id, 'name': desc.name, 'unpaired': unpaired})
+        if not quick:
+            log.info('Find thermostats: HomeKit devices seen: %s', '; '.join(seen) or 'none')
+        return sorted(found, key=lambda x: (not x['unpaired'], x['name']))
 
     async def pair(self, device_id, code, name):
         code = re.sub(r'\D', '', code)
@@ -199,9 +228,22 @@ class HomeKitDevices:
         code = f'{code[:3]}-{code[3:5]}-{code[5:]}'
         name = (name or '').strip() or device_id
         alias = device_id.lower()
+        self._query_network()  # refresh its address too, in case it changed
         discovery = await self.controller.async_find(device_id)
-        finish = await discovery.async_start_pairing(alias)
-        pairing = await finish(code)
+        try:
+            finish = await discovery.async_start_pairing(alias)
+            pairing = await finish(code)
+        except Exception as ex:  # noqa: BLE001
+            if type(ex).__name__ in ('AlreadyPairedError', 'UnavailableError'):
+                raise RuntimeError('The thermostat says it is already paired. On the thermostat open Main Menu → '
+                                   'Settings → HomeKit (reset HomeKit if needed) so it shows a code, then try again.') from ex
+            if type(ex).__name__ == 'AuthenticationError':
+                raise RuntimeError('The thermostat rejected the code. Check the 8-digit HomeKit code it shows now '
+                                   '(a reset makes a new code) and try again.') from ex
+            if type(ex).__name__ in ('BackoffError', 'MaxTriesError', 'BusyError'):
+                raise RuntimeError('The thermostat is refusing pairing attempts for now (too many tries, or busy). '
+                                   'Wait a minute, or reset HomeKit on the thermostat, then try again.') from ex
+            raise
         entity = entity_for(name, {t.entity for t in self.thermostats.values()})
         self.settings.data['pairings'][alias] = {'entity': entity, 'name': name, 'data': dict(pairing.pairing_data)}
         self.settings.save()
@@ -264,8 +306,8 @@ class SimDevices:
     def list(self):
         return list(self.thermostats.values())
 
-    async def discover(self):
-        return [{'id': 'AA:BB:CC:DD:EE:01', 'name': 'ecobee Thermostat (simulated)'}]
+    async def discover(self, quick=False):
+        return [{'id': 'AA:BB:CC:DD:EE:01', 'name': 'ecobee Thermostat (simulated)', 'unpaired': True}]
 
     async def pair(self, device_id, code, name):
         raise ValueError('Pairing is not available in simulation mode.')

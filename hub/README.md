@@ -19,8 +19,8 @@ if the internet goes down.
 5. In the dashboard, the thermostats appear under **New thermostats**: assign each to a building
    and a schedule. Until a thermostat has a schedule, the hub only reports it and changes nothing.
 
-Tip: on each ecobee, set **Main Menu → Settings → Preferences → Hold Action** to
-**Until I change it**, so the hub's setpoints aren't dropped at the ecobee's own schedule changes.
+Tip: after pairing, on each ecobee set **Main Menu → Preferences → Hold Action** to
+**Until You change it**, so the hub's setpoints aren't dropped at the ecobee's own schedule changes.
 
 The hub runs as the Windows service **ThermoHub Hub** (starts automatically, restarts if it stops).
 Settings, pairings and logs are in `C:\ProgramData\ThermoHub` (`hub.log`).

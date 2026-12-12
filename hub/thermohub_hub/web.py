@@ -27,6 +27,9 @@ button.secondary{background:#fff;color:#1f5fbf}form.inline{display:inline}
 
 e = lambda v: html.escape('' if v is None else str(v))  # noqa: E731
 
+HOLD_HINT = ('After pairing, on the thermostat set Main Menu → Preferences → Hold Action to "Until You change it", '
+             "so it keeps the hub's settings.")
+
 
 @web.middleware
 async def guard(request, handler):
@@ -80,21 +83,55 @@ def make_app(engine, devices, settings):
 <p style="margin-top:12px"><a href="/discover"><button class="secondary" type="button">Find thermostats to pair</button></a></p></div>
 """, msg, err)
 
-    async def discover(request):
-        found = await devices.discover()
-        items = ''.join(f"""<tr><td>{e(f['name'])}<div class="muted">{e(f['id'])}</div></td><td>
+    def found_row(f):
+        return f"""<tr data-id="{e(f['id'])}"><td>{e(f['name'])}<div class="muted">{e(f['id'])}</div>
+<div class="status">{status_html(f)}</div></td><td>
 <form method="post" action="/pair"><input type="hidden" name="id" value="{e(f['id'])}">
 <input name="name" value="{e(f['name'])}" size="22" title="Name shown in the dashboard">
 <input name="code" placeholder="HomeKit code" size="12" required pattern="[0-9 \\-]{{8,11}}">
-<button>Pair</button></form></td></tr>""" for f in found)
-        body = (f'<table><tr><th>Found</th><th>Name it and enter its 8-digit HomeKit code</th></tr>{items}</table>'
-                if found else '<p>No unpaired thermostats found yet. Discovery keeps running, so try again in a minute.</p>')
-        return page(f"""<div class="card"><h2>Unpaired thermostats on the network</h2>{body}
+<button>Pair</button></form></td></tr>"""
+
+    def status_html(f):
+        return ('<span class="ok">Ready to pair</span>' if f['unpaired'] else
+                '<span class="muted">Says it is paired. If its HomeKit code is showing, try Pair anyway</span>')
+
+    async def discover(request, msg=None, err=False):
+        found = await devices.discover()
+        return page(f"""<div class="card"><h2>Thermostats on the network</h2>
+<p class="muted" id="searching">Searching… this list refreshes by itself every few seconds.</p>
+<table id="found"{'' if found else ' hidden'}><tr><th>Found</th><th>Name it and enter its 8-digit HomeKit code</th></tr>
+{''.join(found_row(f) for f in found)}</table>
+<p id="none"{' hidden' if found else ''}>No thermostats found yet. Keep this page open; new ones appear here by themselves.</p>
 <p class="muted">The HomeKit code is on the thermostat: Main Menu → Settings → HomeKit (or Reset HomeKit). A thermostat
 already added to Apple Home must be removed from it first. This PC must be on the same network/VLAN as the thermostats.</p>
-<p class="muted">After pairing, on the thermostat set Main Menu → Settings → Preferences → Hold Action to
-"Until I change it", so it keeps the hub's settings.</p>
-<p><a href="/">← Back</a></p></div>""")
+<p class="muted">{e(HOLD_HINT)}</p>
+<p><a href="/">← Back</a></p></div>
+<script>
+const seen = new Set([...document.querySelectorAll('#found tr[data-id]')].map(r => r.dataset.id));
+async function refresh() {{
+  try {{
+    const res = await fetch('/discover.json');
+    const list = await res.json();
+    for (const f of list) {{
+      const row = [...document.querySelectorAll('#found tr[data-id]')].find(r => r.dataset.id === f.id);
+      if (row) {{ row.querySelector('.status').innerHTML = f.status; continue; }}
+      if (seen.has(f.id)) continue;
+      seen.add(f.id);
+      document.querySelector('#found tbody').insertAdjacentHTML('beforeend', f.row);
+      document.getElementById('found').hidden = false;
+      document.getElementById('none').hidden = true;
+    }}
+    document.getElementById('searching').textContent =
+      'Searching… this list refreshes by itself every few seconds. Last checked ' + new Date().toLocaleTimeString() + '.';
+  }} catch (_) {{}}
+  setTimeout(refresh, 4000);
+}}
+setTimeout(refresh, 4000);
+</script>""", msg, err)
+
+    async def discover_json(request):
+        found = await devices.discover(quick=True)
+        return web.json_response([{'id': f['id'], 'status': status_html(f), 'row': found_row(f)} for f in found])
 
     async def set_token(request):
         token = (await request.post()).get('token', '').strip()
@@ -109,11 +146,10 @@ already added to Apple Home must be removed from it first. This PC must be on th
         f = await request.post()
         try:
             entity = await devices.pair(f.get('id', ''), f.get('code', ''), f.get('name', ''))
-        except Exception as ex:  # noqa: BLE001 - show the pairing error to the installer
-            return await index(request, f'Pairing failed: {ex or type(ex).__name__}', True)
+        except Exception as ex:  # noqa: BLE001 - show the pairing error to the installer, back on the search page
+            return await discover(request, f'Pairing failed: {ex or type(ex).__name__}', True)
         await engine.tick()
-        return await index(request, f'Paired as {entity}. Now, on the thermostat: Main Menu → Settings → Preferences → '
-                           f'Hold Action → "Until I change it" (otherwise it drops the hub\'s settings after a while). '
+        return await index(request, f'Paired as {entity}. {HOLD_HINT.replace("After pairing, on", "Now, on")} '
                            f'Then in the dashboard, assign it to a building and a schedule.')
 
     async def unpair(request):
@@ -122,7 +158,8 @@ already added to Apple Home must be removed from it first. This PC must be on th
         return await index(request, 'Thermostat unpaired. It stays in the dashboard until you remove it there.')
 
     app = web.Application(middlewares=[guard])
-    app.add_routes([web.get('/', index), web.get('/discover', discover), web.post('/token', set_token),
+    app.add_routes([web.get('/', index), web.get('/discover', discover), web.get('/discover.json', discover_json),
+                    web.post('/token', set_token),
                     web.post('/pair', pair), web.post('/unpair', unpair)])
     return app
 

@@ -80,6 +80,11 @@ put into pairing mode shows on the first try even if its announcement was missed
 %LOCALAPPDATA%\ThermoHubDist (OneDrive locks hub\dist). Installed 2026-12-11 at SquareOne (9 thermostats paired there 2026-12-11, no schedule profiles yet).
 Pipeline Equipment's hub upgraded to 0.2.3 2026-12-11; both hubs now on 0.2.3.
 Hub 0.2.4 (built 2026-12-11): reminder to set Hold Action to "Until I change it" after pairing. Installed at SquareOne 2026-12-11; Pipeline Equipment still 0.2.3 (optional).
+Hub 0.2.5 (built 2026-12-12; published at the download link): pairing still took 2-10 HomeKit tries. Find thermostats
+now reads the paired/unpaired flag straight from the zeroconf cache, lists every thermostat this hub hasn't paired
+(ones still saying "paired" can be tried anyway; the thermostat refuses if really paired), refreshes itself every 4 s
+(`/discover.json`), and a failed pair returns to the search page with a plain error. Wording everywhere is now:
+After pairing, Main Menu → Preferences → Hold Action → "Until You change it". Not yet installed at either site.
 Next (later): Rovsun 3-zone mini split (Tuya-based). Plan: re-pair the 3 heads into Smart Life, get local keys via a
 Tuya IoT developer account, then add a Tuya local driver to the hub (each head = one thermostat, no motion).
 Ideas: email on new alert (paused; sender will be Microsoft 365 via Graph, recipients/triggers not decided); hub-side detection (running a long time without the temperature moving).
