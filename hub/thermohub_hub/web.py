@@ -92,6 +92,8 @@ def make_app(engine, devices, settings):
         return page(f"""<div class="card"><h2>Unpaired thermostats on the network</h2>{body}
 <p class="muted">The HomeKit code is on the thermostat: Main Menu → Settings → HomeKit (or Reset HomeKit). A thermostat
 already added to Apple Home must be removed from it first. This PC must be on the same network/VLAN as the thermostats.</p>
+<p class="muted">After pairing, on the thermostat set Main Menu → Settings → Preferences → Hold Action to
+"Until I change it", so it keeps the hub's settings.</p>
 <p><a href="/">← Back</a></p></div>""")
 
     async def set_token(request):
@@ -110,7 +112,9 @@ already added to Apple Home must be removed from it first. This PC must be on th
         except Exception as ex:  # noqa: BLE001 - show the pairing error to the installer
             return await index(request, f'Pairing failed: {ex or type(ex).__name__}', True)
         await engine.tick()
-        return await index(request, f'Paired as {entity}. In the dashboard, assign it to a building and a schedule.')
+        return await index(request, f'Paired as {entity}. Now, on the thermostat: Main Menu → Settings → Preferences → '
+                           f'Hold Action → "Until I change it" (otherwise it drops the hub\'s settings after a while). '
+                           f'Then in the dashboard, assign it to a building and a schedule.')
 
     async def unpair(request):
         alias = (await request.post()).get('alias', '')

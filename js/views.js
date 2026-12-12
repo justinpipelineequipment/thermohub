@@ -753,6 +753,8 @@ window.Views = (function () {
 
       <h3>New thermostats</h3>
       ${unplaced.length ? `<p class="hint">Found by the hub. Name each one and choose its building, then give it a schedule profile.</p>
+        <p class="hint"><strong>On each new thermostat:</strong> Main Menu → Settings → Preferences → Hold Action →
+          “Until I change it”. Otherwise the ecobee drops the hub’s settings after a while.</p>
         <div class="setup-list">${unplaced.map(t => `<div class="setup-row">
           <input class="input" id="tn-${t.id}" value="${esc(t.name)}" aria-label="Thermostat name">
           <select class="input" id="tb-${t.id}" aria-label="Building"><option value="">Choose building…</option>
@@ -956,7 +958,7 @@ window.Views = (function () {
       const buildingId = val('tb-' + id);
       if (!buildingId) throw new Error('Choose a building.');
       await S.actions.updateThermostat(id, { name: val('tn-' + id).trim(), buildingId });
-      UI.toast('Thermostat placed. Give it a schedule profile on the building’s Schedules tab.');
+      UI.toast('Thermostat placed. Give it a schedule profile on the building’s Schedules tab, and set its Hold Action to “Until I change it” on the thermostat.');
     },
     't-edit': async el => {
       const id = el.dataset.id;
