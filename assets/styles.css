@@ -225,6 +225,8 @@ a.kpi.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) 
 .tile.heating { background: var(--heat-bg); color: var(--heat); }
 .tile.cooling { background: var(--cool-bg); color: var(--cool); }
 .tile.occ { border-color: var(--motion); }
+.tile.disabled { color: var(--danger); border-color: var(--danger); }
+.tile.disabled .tile-mode { font-weight: 700; opacity: 1; }
 .tile-mode { font-size: .7rem; font-weight: 500; margin-left: .3rem; opacity: .8; }
 td.mode-heat { color: var(--heat); font-weight: 600; }
 td.mode-cool { color: var(--cool); font-weight: 600; }

@@ -64,7 +64,7 @@ window.Views = (function () {
   }
 
   function statusCell(t, e) {
-    if (t.disabled) return badge('Disabled', 'muted');
+    if (t.disabled) return badge('DISABLED', 'danger');
     return `${t.offlineSince ? badge('Not responding', 'danger') + ' ' : ''}${t.alert ? badge('Alert', 'danger') + ' ' : ''}${UI.holdBadge(e)}`;
   }
 
@@ -153,6 +153,7 @@ window.Views = (function () {
     const holds = holdCounts(ts);
     const motion = ts.filter(t => t.occupied).length;
     const alerts = ts.filter(hasProblem).length;
+    const disabled = ts.filter(t => t.disabled).length;
     // Schedule profile(s) its thermostats follow
     const scheds = [...new Set(ts.filter(t => t.scheduleId && S.schedule(t.scheduleId)).map(t => S.schedule(t.scheduleId).name))];
     const schedNames = scheds.length > 2 ? `${scheds.length} schedules` : scheds.join(', ');
@@ -163,6 +164,7 @@ window.Views = (function () {
       <div class="bcard-temp">${UI.temp(avg)}<span>avg</span></div>
       <div class="bcard-stats">
         ${alerts ? `<span class="c-danger">${plural(alerts, 'alert')}</span>` : ''}
+        ${disabled ? `<span class="c-danger">${disabled} DISABLED</span>` : ''}
         <span>${plural(ts.length, 'thermostat')}</span>
         ${modeSummary(ts) ? `<span>Mode: <strong>${modeSummary(ts)}</strong></span>` : ''}
         <span>${motion} with motion</span>
@@ -172,7 +174,9 @@ window.Views = (function () {
         ${holds.recovery ? `<span class="c-recovery">${holds.recovery} recovering</span>` : ''}
       </div>
       <div class="tiles">${ts.map(t =>
-        `<span class="tile ${t.equipment}${t.occupied ? ' occ' : ''}" title="${esc(t.name)}: room ${UI.temp(t.temp)}, set to ${settingText(t)}, ${t.equipment}${t.occupied ? ', motion' : ''}">${UI.temp(t.temp)}<span class="tile-mode">${settingText(t)}</span></span>`).join('')}</div>
+        t.disabled
+          ? `<span class="tile disabled" title="${esc(t.name)}: DISABLED (kept Off), room ${UI.temp(t.temp)}">${UI.temp(t.temp)}<span class="tile-mode">DISABLED</span></span>`
+          : `<span class="tile ${t.equipment}${t.occupied ? ' occ' : ''}" title="${esc(t.name)}: room ${UI.temp(t.temp)}, set to ${settingText(t)}, ${t.equipment}${t.occupied ? ', motion' : ''}">${UI.temp(t.temp)}<span class="tile-mode">${settingText(t)}</span></span>`).join('')}</div>
     </a>`;
   }
 
@@ -821,7 +825,7 @@ window.Views = (function () {
       ${placed.length ? `<div class="setup-list">${placed.map(t => `<div class="setup-row">
           <span class="grow"><a href="#/thermostat/${t.id}">${esc(t.name)}</a>
             <span class="muted small">${esc((S.building(t.buildingId) || {}).name || '')}</span></span>
-          ${t.disabled ? badge('Disabled', 'danger') : ''}
+          ${t.disabled ? badge('DISABLED', 'danger') : ''}
           <button class="btn small ${t.disabled ? '' : 'ghost danger'}" data-action="t-disable" data-id="${t.id}"
             data-disable="${t.disabled ? '' : '1'}">${t.disabled ? 'Enable' : 'Disable'}</button>
         </div>`).join('')}</div>` : '<p class="muted">No thermostats placed yet.</p>'}
