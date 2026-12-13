@@ -265,8 +265,8 @@ window.Views = (function () {
               ${S.isScheduledOccupied(s, now) ? badge('Occupied now', 'ok') : badge('After hours now', 'muted')}</div>
             <p class="muted small">${esc(UI.hoursSummary(s.days))}</p>
             <div class="scard-temps">
-              <span><span class="label">Occupied</span>${UI.temp(s.occupied.heat)} – ${UI.temp(s.occupied.cool)}</span>
-              <span><span class="label">After hours</span>${UI.temp(s.unoccupied.heat)} – ${UI.temp(s.unoccupied.cool)}</span>
+              <span><span class="label">Occupied</span><span class="t-heat">${UI.temp(s.occupied.heat)}</span> – <span class="t-cool">${UI.temp(s.occupied.cool)}</span></span>
+              <span><span class="label">After hours</span><span class="t-heat">${UI.temp(s.unoccupied.heat)}</span> – <span class="t-cool">${UI.temp(s.unoccupied.cool)}</span></span>
             </div>
             <div class="bcard-stats">
               <span>${plural(ts.length, 'thermostat')} in ${plural(blds.length, 'building')}</span>
@@ -427,11 +427,11 @@ window.Views = (function () {
           <h3>Comfort settings</h3>
           <div class="comfort">
             <div><div class="label">Occupied hours</div>
-              <label>Heat to ${num('occupied.heat', d.occupied.heat)}</label>
-              <label>Cool to ${num('occupied.cool', d.occupied.cool)}</label></div>
+              <label class="t-heat">Heat to ${num('occupied.heat', d.occupied.heat)}</label>
+              <label class="t-cool">Cool to ${num('occupied.cool', d.occupied.cool)}</label></div>
             <div><div class="label">After hours</div>
-              <label>Heat to ${num('unoccupied.heat', d.unoccupied.heat)}</label>
-              <label>Cool to ${num('unoccupied.cool', d.unoccupied.cool)}</label></div>
+              <label class="t-heat">Heat to ${num('unoccupied.heat', d.unoccupied.heat)}</label>
+              <label class="t-cool">Cool to ${num('unoccupied.cool', d.unoccupied.cool)}</label></div>
           </div>
         </div>
 
@@ -649,8 +649,8 @@ window.Views = (function () {
           ['Now', S.isScheduledOccupied(s, now) ? badge('Occupied', 'ok') : badge('After hours', 'muted')],
           ['Next change', next ? UI.when(next) : '—'],
           ['Occupied hours', esc(UI.hoursSummary(s.days))],
-          ['Occupied', `Heat ${UI.temp(s.occupied.heat)} · Cool ${UI.temp(s.occupied.cool)}`],
-          ['After hours', `Heat ${UI.temp(s.unoccupied.heat)} · Cool ${UI.temp(s.unoccupied.cool)}`],
+          ['Occupied', `<span class="t-heat">Heat ${UI.temp(s.occupied.heat)}</span> · <span class="t-cool">Cool ${UI.temp(s.occupied.cool)}</span>`],
+          ['After hours', `<span class="t-heat">Heat ${UI.temp(s.unoccupied.heat)}</span> · <span class="t-cool">Cool ${UI.temp(s.unoccupied.cool)}</span>`],
           ['Motion override', mr.enabled ? `On: occupied settings for ${dur(mr.holdMinutes)}${mr.extendOnMotion ? ', timer restarts on motion' : ''}` : 'Off'],
           ['Changes at thermostat', la.enabled ? `Kept ${dur(la.minutes)}, up to ${la.maxDegrees}° from schedule` : 'Undone right away'],
           ['Smart recovery', rc.enabled ? `On: up to ${dur(rc.maxMinutes)} early${rc.staggerMinutes ? `, staggered ${rc.staggerMinutes} min` : ''}` : 'Off'],
