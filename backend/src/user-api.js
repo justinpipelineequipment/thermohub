@@ -29,6 +29,7 @@ function thermostatOut(r) {
     temp: s.temp ?? null, humidity: s.humidity ?? null, occupied: !!s.occupied, lastMotion: s.lastMotion ?? null,
     equipment: s.equipment || 'idle', rates: s.rates || { cool: 4, heat: 5 }, recovering: s.recovering ?? null,
     alert: s.alert || null, alertSince: s.alertSince ?? null, offlineSince: s.offlineSince ?? null,
+    setting: s.setting || null,  // what the thermostat itself is set to: { mode, heat, cool }
     // Once the hub has applied the latest hold request it reports the hold it is actually running
     // (including motion holds); until then show what was requested.
     hold: s.holdSeq === r.hold_seq ? (s.hold || null) : parse(r.hold),

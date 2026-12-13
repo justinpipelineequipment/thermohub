@@ -5,6 +5,7 @@ import { HttpError, newId, parse } from './util.js';
 import { oneTimeOut } from './one-time.js';
 
 const EQUIPMENT = ['idle', 'heating', 'cooling'];
+const MODES = ['off', 'heat', 'cool', 'auto'];
 const MOTION_KEEP_MS = 366 * 86400000;
 const finite = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v, max) => String(v == null ? '' : v).slice(0, max);
@@ -28,6 +29,9 @@ function cleanState(s) {
     alert: s.alert ? str(s.alert, 500) : null,
     alertSince: finite(s.alertSince),
     offlineSince: finite(s.offlineSince),
+    // What the thermostat itself is set to (hub 0.2.6+).
+    setting: s.setting && typeof s.setting === 'object' && MODES.includes(s.setting.mode)
+      ? { mode: s.setting.mode, heat: finite(s.setting.heat), cool: finite(s.setting.cool) } : null,
     rates: s.rates && typeof s.rates === 'object'
       ? { cool: finite(s.rates.cool) || 4, heat: finite(s.rates.heat) || 5 } : { cool: 4, heat: 5 },
   };

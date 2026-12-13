@@ -43,12 +43,23 @@ window.Views = (function () {
     running: ['Heating / cooling', t => t.equipment === 'heating' || t.equipment === 'cooling'],
   };
 
-  // The thermostat's system mode as it reports it.
+  // What the thermostat itself is set to, as the hub last read it (hub 0.2.6+): { mode, heat, cool } or null.
+  // The demo has no hub, so there it is the dashboard's mode and target.
+  const setting = t => t.setting || (CONFIG.DEMO_MODE ? { mode: t.mode, heat: S.effective(t).heat, cool: S.effective(t).cool } : null);
   const MODE_LABEL = { heat: 'Heat', cool: 'Cool', auto: 'Auto', off: 'Off' };
-  const modeLabel = t => MODE_LABEL[t.mode] || '—';
+  const setMode = t => (setting(t) || {}).mode;
+  // e.g. "Heat 68°", "Cool 74°", "Auto 68°–74°", "Off"
+  function settingText(t) {
+    const s = setting(t);
+    if (!s || !MODE_LABEL[s.mode]) return '—';
+    if (s.mode === 'heat') return `Heat ${UI.temp(s.heat)}`;
+    if (s.mode === 'cool') return `Cool ${UI.temp(s.cool)}`;
+    if (s.mode === 'auto') return `Auto ${UI.temp(s.heat)}–${UI.temp(s.cool)}`;
+    return 'Off';
+  }
   function modeSummary(ts) {
     const counts = {};
-    ts.forEach(t => { if (MODE_LABEL[t.mode]) counts[t.mode] = (counts[t.mode] || 0) + 1; });
+    ts.forEach(t => { const m = setMode(t); if (MODE_LABEL[m]) counts[m] = (counts[m] || 0) + 1; });
     return Object.keys(MODE_LABEL).filter(m => counts[m]).map(m => `${MODE_LABEL[m]} ${counts[m]}`).join(' · ');
   }
 
@@ -63,14 +74,14 @@ window.Views = (function () {
       <div class="row-between section-head"><h2 class="section-title">${esc(heading)} (${list.length})</h2>
         <a class="btn small ghost" href="#/">Show buildings</a></div>
       ${list.length ? `<div class="table-wrap"><table class="table">
-        <thead><tr><th>Thermostat</th><th>Building</th><th>Temp</th><th>Mode</th><th>Target</th><th>Equipment</th><th>Motion</th><th>Status</th></tr></thead>
+        <thead><tr><th>Thermostat</th><th>Building</th><th>Temp</th><th>Set to</th><th>Target</th><th>Equipment</th><th>Motion</th><th>Status</th></tr></thead>
         <tbody>${list.map(t => {
           const e = S.effective(t), b = S.building(t.buildingId);
           return `<tr class="row-link" data-href="#/thermostat/${t.id}">
             <td><a href="#/thermostat/${t.id}">${esc(t.name)}</a>${t.alert ? `<div class="small c-danger">${esc(t.alert)}</div>` : ''}</td>
             <td class="nowrap">${b ? esc(b.name) : '—'}</td>
             <td class="num strong">${UI.temp(t.temp)}</td>
-            <td class="nowrap mode-${t.mode}">${modeLabel(t)}</td>
+            <td class="nowrap mode-${setMode(t)}">${settingText(t)}</td>
             <td class="num nowrap">${UI.temp(e.heat)}–${UI.temp(e.cool)}</td>
             <td>${UI.equipBadge(t)}</td>
             <td class="nowrap">${UI.motionDot(t)}</td>
@@ -156,7 +167,7 @@ window.Views = (function () {
         ${holds.recovery ? `<span class="c-recovery">${holds.recovery} recovering</span>` : ''}
       </div>
       <div class="tiles">${ts.map(t =>
-        `<span class="tile ${t.equipment}${t.occupied ? ' occ' : ''}" title="${esc(t.name)}: ${UI.temp(t.temp)}, mode ${modeLabel(t)}, ${t.equipment}${t.occupied ? ', motion' : ''}">${UI.temp(t.temp)}<span class="tile-mode">${modeLabel(t)}</span></span>`).join('')}</div>
+        `<span class="tile ${t.equipment}${t.occupied ? ' occ' : ''}" title="${esc(t.name)}: room ${UI.temp(t.temp)}, set to ${settingText(t)}, ${t.equipment}${t.occupied ? ', motion' : ''}">${UI.temp(t.temp)}<span class="tile-mode">${settingText(t)}</span></span>`).join('')}</div>
     </a>`;
   }
 
@@ -184,13 +195,14 @@ window.Views = (function () {
       html: head + `
         <div class="toolbar">${canCtl && anyHold ? `<button class="btn" data-action="resume-building" data-id="${b.id}">Resume schedule on all</button>` : ''}</div>
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>Thermostat</th><th>Temp</th><th>Humidity</th><th>Target</th><th>Schedule</th><th>Equipment</th><th>Motion</th><th>Status</th></tr></thead>
+          <thead><tr><th>Thermostat</th><th>Temp</th><th>Humidity</th><th>Set to</th><th>Target</th><th>Schedule</th><th>Equipment</th><th>Motion</th><th>Status</th></tr></thead>
           <tbody>${ts.map(t => {
             const e = S.effective(t);
             return `<tr class="row-link" data-href="#/thermostat/${t.id}">
               <td><a href="#/thermostat/${t.id}">${esc(t.name)}</a></td>
               <td class="num strong">${UI.temp(t.temp)}</td>
               <td class="num">${t.humidity == null ? '—' : t.humidity + '%'}</td>
+              <td class="nowrap mode-${setMode(t)}">${settingText(t)}</td>
               <td class="num nowrap">${UI.temp(e.heat)}–${UI.temp(e.cool)}</td>
               <td class="nowrap">${esc(S.scheduleOf(t).name)}</td>
               <td>${UI.equipBadge(t)}</td>
@@ -524,7 +536,8 @@ window.Views = (function () {
             <div class="big-temp">${UI.temp(t.temp)}</div>
             <div class="tstat-meta">
               <div><span class="label">Humidity</span>${t.humidity == null ? '—' : t.humidity + '%'}</div>
-              <div><span class="label">Target</span>${UI.temp(e.heat)} – ${UI.temp(e.cool)}</div>
+              <div><span class="label">Set to</span>${settingText(t)}</div>
+              <div><span class="label">Hub target</span>${UI.temp(e.heat)} – ${UI.temp(e.cool)}</div>
               <div><span class="label">Equipment</span>${UI.equipBadge(t)}</div>
               <div><span class="label">Motion</span>${UI.motionDot(t)}</div>
             </div>

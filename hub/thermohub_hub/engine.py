@@ -62,7 +62,9 @@ class Thermo:
             'temp': self.temp, 'humidity': self.humidity, 'occupied': self.occupied, 'lastMotion': self.last_motion,
             'equipment': self.equipment, 'hold': self.hold, 'holdSeq': self.hold_seq,
             'recovering': self.recovering, 'rates': self.rates, 'alert': self.alert, 'alertSince': self.alert_since,
-            'offlineSince': self.offline_since}}
+            'offlineSince': self.offline_since,
+            # what the thermostat itself is set to right now (None until it has been read)
+            'setting': {k: self.reading[k] for k in ('mode', 'heat', 'cool')} if self.reading else None}}
 
 
 class Engine:

@@ -85,6 +85,10 @@ now reads the paired/unpaired flag straight from the zeroconf cache, lists every
 (ones still saying "paired" can be tried anyway; the thermostat refuses if really paired), refreshes itself every 4 s
 (`/discover.json`), and a failed pair returns to the search page with a plain error. Wording everywhere is now:
 After pairing, Main Menu → Preferences → Hold Action → "Until You change it". Installed at SquareOne 2026-12-12; Pipeline Equipment still 0.2.3.
+Hub 0.2.6 (built 2026-12-12): reports what each thermostat is set to (`state.setting` = {mode, heat, cool}; API keeps
+it, `thermostatOut.setting`). Dashboard shows it as "Set to" (Overview tiles/lists, building table, thermostat page);
+"Hub target" is the schedule/hold target. Before this, `mode` was only the dashboard's own mode (default auto).
+Buildings/thermostats without a schedule profile show "No schedule" (not "After hours"). Not yet installed at either site.
 Next (later): Rovsun 3-zone mini split (Tuya-based). Plan: re-pair the 3 heads into Smart Life, get local keys via a
 Tuya IoT developer account, then add a Tuya local driver to the hub (each head = one thermostat, no motion).
 Ideas: email on new alert (paused; sender will be Microsoft 365 via Graph, recipients/triggers not decided); hub-side detection (running a long time without the temperature moving).
