@@ -632,7 +632,7 @@ window.Views = (function () {
           ['Thermostat set to', `<span class="mode-${set ? set.mode : ''}">${settingText(t)}</span>`],
           ['Equipment', UI.equipBadge(t)],
           ['Motion', t.occupied ? '<span class="c-motion">Motion now</span>' : 'None now'],
-          ['Last motion', t.lastMotion ? `${UI.dateTime(t.lastMotion)} (${UI.timeAgo(t.lastMotion)})` : '—'],
+          [t.occupied ? 'Last motion' : 'Motion ended', t.lastMotion ? `${UI.dateTime(t.lastMotion)} (${UI.timeAgo(t.lastMotion)})` : '—'],
           ['Thermostat alert', t.alert ? `<span class="c-danger">${esc(t.alert)}</span>${t.alertSince ? ` <span class="muted">since ${UI.when(t.alertSince)}</span>` : ''}` : 'None'],
           ['Last reading', t.reportedAt ? `${UI.dateTime(t.reportedAt)} (${UI.timeAgo(t.reportedAt)})` : '—'],
         ])}</div>

@@ -50,8 +50,10 @@ window.UI = (function () {
   // Hovering shows the last 24 hours of motion (popup handled in app.js).
   function motionDot(t) {
     return `<span class="motion-hover" data-motion="${esc(t.id)}">${t.occupied
-      ? `<span class="motion on"></span>Motion`
-      : `<span class="motion"></span>${esc(t.lastMotion ? timeAgo(t.lastMotion) : 'No motion')}`}</span>`;
+      ? `<span class="motion on"></span>Motion now`
+      : `<span class="motion"></span>${t.lastMotion
+        ? `Ended ${esc(when(t.lastMotion))} <span class="muted small">(${esc(timeAgo(t.lastMotion))})</span>`
+        : 'No motion'}`}</span>`;
   }
 
   const clockTime = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
