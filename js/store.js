@@ -225,7 +225,7 @@ window.Store = (function () {
 
     resumeBuilding(bId) {
       const b = building(bId);
-      if (!Perm.canControl(currentUser(), b)) throw new Error('You do not have permission to control this building.');
+      if (!Perm.canControl(currentUser(), b)) throw new Error('You do not have permission to control this area.');
       thermostatsIn(bId).forEach(t => { t.hold = null; });
       log(b.businessId, `Resumed schedule on all thermostats in ${b.name}`);
       emit('data');
@@ -308,7 +308,7 @@ window.Store = (function () {
 
     // One-time schedules (the API's timer starts and ends them in live mode; tick() does it here).
     saveOneTime(data) {
-      if (!data.buildingIds.length && !data.thermostatIds.length) throw new Error('Choose at least one building or thermostat.');
+      if (!data.buildingIds.length && !data.thermostatIds.length) throw new Error('Choose at least one area or thermostat.');
       if (!(data.end > data.start)) throw new Error('The end must be after the start.');
       if (data.end <= Date.now()) throw new Error('The end must be in the future.');
       state.oneTimeSchedules = state.oneTimeSchedules || [];
@@ -375,17 +375,17 @@ window.Store = (function () {
 
     createBuilding(bizId, name) {
       requireAdmin(bizId);
-      if (!name) throw new Error('Enter a building name.');
+      if (!name) throw new Error('Enter an area name.');
       state.buildings.push({ id: 'bld-' + Date.now(), businessId: bizId, name });
-      log(bizId, `Added building "${name}"`);
+      log(bizId, `Added area "${name}"`);
       emit('data');
     },
 
     updateBuilding(id, name) {
       const b = building(id);
       requireAdmin(b.businessId);
-      if (!name) throw new Error('Enter a building name.');
-      log(b.businessId, `Renamed building "${b.name}" to "${name}"`);
+      if (!name) throw new Error('Enter an area name.');
+      log(b.businessId, `Renamed area "${b.name}" to "${name}"`);
       b.name = name;
       emit('data');
     },
@@ -393,10 +393,10 @@ window.Store = (function () {
     deleteBuilding(id) {
       const b = building(id);
       requireAdmin(b.businessId);
-      if (thermostatsIn(id).length) throw new Error('Move or remove this building’s thermostats first.');
+      if (thermostatsIn(id).length) throw new Error('Move or remove this area’s thermostats first.');
       state.buildings = state.buildings.filter(x => x.id !== id);
       state.users.forEach(u => { u.buildingIds = u.buildingIds.filter(x => x !== id); });
-      log(b.businessId, `Deleted building "${b.name}"`);
+      log(b.businessId, `Deleted area "${b.name}"`);
       emit('data');
     },
 

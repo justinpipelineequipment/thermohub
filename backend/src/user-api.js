@@ -58,7 +58,7 @@ async function getBusiness(env, id) {
 }
 export async function getBuilding(env, id) {
   const r = await env.DB.prepare('SELECT * FROM buildings WHERE id = ?').bind(id).first();
-  if (!r) throw new HttpError(404, 'Building not found.');
+  if (!r) throw new HttpError(404, 'Area not found.');
   return buildingOut(r);
 }
 async function getSchedule(env, id) {
@@ -250,7 +250,7 @@ export async function resume({ env, user, params: [id] }) {
 
 export async function resumeBuilding({ env, user, params: [id] }) {
   const b = await getBuilding(env, id);
-  if (!P.canControl(user, b)) throw new HttpError(403, 'You do not have permission to control this building.');
+  if (!P.canControl(user, b)) throw new HttpError(403, 'You do not have permission to control this area.');
   await env.DB.batch([
     env.DB.prepare('UPDATE thermostats SET hold = NULL, hold_seq = hold_seq + 1 WHERE building_id = ?').bind(id),
     bumpStmt(env, b.businessId),
@@ -328,7 +328,7 @@ function cleanUser(body) {
 async function checkBuildingsBelong(env, bizId, ids) {
   if (!ids.length) return;
   const rows = await all(env, `SELECT id FROM buildings WHERE business_id = ? AND id IN (${placeholders(ids.length)})`, bizId, ...ids);
-  if (rows.length !== ids.length) throw new HttpError(400, 'Unknown building in list.');
+  if (rows.length !== ids.length) throw new HttpError(400, 'Unknown area in list.');
 }
 
 export async function createUser({ env, user, body }) {
@@ -440,11 +440,11 @@ export async function createBuilding({ env, user, body }) {
   await getBusiness(env, body.businessId);
   requireAdmin(user, body.businessId);
   const name = String(body.name || '').trim().slice(0, 80);
-  if (!name) throw new HttpError(400, 'Enter a building name.');
+  if (!name) throw new HttpError(400, 'Enter an area name.');
   const id = newId('bld');
   await env.DB.batch([
     env.DB.prepare('INSERT INTO buildings (id, business_id, name) VALUES (?, ?, ?)').bind(id, body.businessId, name),
-    auditStmt(env, body.businessId, user.name, `Added building "${name}"`),
+    auditStmt(env, body.businessId, user.name, `Added area "${name}"`),
   ]);
   return { id };
 }
@@ -453,10 +453,10 @@ export async function updateBuilding({ env, user, params: [id], body }) {
   const b = await getBuilding(env, id);
   requireAdmin(user, b.businessId);
   const name = String(body.name || '').trim().slice(0, 80);
-  if (!name) throw new HttpError(400, 'Enter a building name.');
+  if (!name) throw new HttpError(400, 'Enter an area name.');
   await env.DB.batch([
     env.DB.prepare('UPDATE buildings SET name = ? WHERE id = ?').bind(name, id),
-    auditStmt(env, b.businessId, user.name, `Renamed building "${b.name}" to "${name}"`),
+    auditStmt(env, b.businessId, user.name, `Renamed area "${b.name}" to "${name}"`),
   ]);
 }
 
@@ -464,10 +464,10 @@ export async function deleteBuilding({ env, user, params: [id] }) {
   const b = await getBuilding(env, id);
   requireAdmin(user, b.businessId);
   const used = await env.DB.prepare('SELECT COUNT(*) AS n FROM thermostats WHERE building_id = ?').bind(id).first();
-  if (used.n) throw new HttpError(409, 'Move or remove this building’s thermostats first.');
+  if (used.n) throw new HttpError(409, 'Move or remove this area’s thermostats first.');
   await env.DB.batch([
     env.DB.prepare('DELETE FROM buildings WHERE id = ?').bind(id),
-    auditStmt(env, b.businessId, user.name, `Deleted building "${b.name}"`),
+    auditStmt(env, b.businessId, user.name, `Deleted area "${b.name}"`),
   ]);
 }
 
@@ -496,7 +496,7 @@ export async function updateThermostat({ env, user, params: [id], body }) {
   let buildingId = body.buildingId === undefined ? t.row.building_id : body.buildingId;
   if (buildingId) {
     const b = await getBuilding(env, buildingId);
-    if (b.businessId !== t.row.business_id) throw new HttpError(400, 'Building belongs to another business.');
+    if (b.businessId !== t.row.business_id) throw new HttpError(400, 'Area belongs to another business.');
   }
   await env.DB.batch([
     env.DB.prepare('UPDATE thermostats SET name = ?, building_id = ? WHERE id = ?').bind(name, buildingId || null, id),

@@ -64,10 +64,10 @@ async function clean(env, user, bizId, body, old = null) {
 
   const ids = v => [...new Set(Array.isArray(v) ? v.map(String) : [])].slice(0, 500);
   const buildingIds = ids(body.buildingIds), thermostatIds = ids(body.thermostatIds);
-  if (!buildingIds.length && !thermostatIds.length) throw new HttpError(400, 'Choose at least one building or thermostat.');
+  if (!buildingIds.length && !thermostatIds.length) throw new HttpError(400, 'Choose at least one area or thermostat.');
   for (const id of buildingIds) {
     const b = await getBuilding(env, id);
-    if (b.businessId !== bizId) throw new HttpError(400, 'Building belongs to another business.');
+    if (b.businessId !== bizId) throw new HttpError(400, 'Area belongs to another business.');
     if (!P.canControl(user, b)) throw new HttpError(403, `You do not have permission to control ${b.name}.`);
   }
   for (const id of thermostatIds) {

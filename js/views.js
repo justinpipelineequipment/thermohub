@@ -73,9 +73,9 @@ window.Views = (function () {
     const list = ts.filter(test);
     return `<section class="section">
       <div class="row-between section-head"><h2 class="section-title">${esc(heading)} (${list.length})</h2>
-        <a class="btn small ghost" href="#/">Show buildings</a></div>
+        <a class="btn small ghost" href="#/">Show areas</a></div>
       ${list.length ? `<div class="table-wrap"><table class="table">
-        <thead><tr><th>Thermostat</th><th>Building</th><th>Temp</th><th>Set to</th><th>Target</th><th>Equipment</th><th>Motion</th><th>Status</th></tr></thead>
+        <thead><tr><th>Thermostat</th><th>Area</th><th>Temp</th><th>Set to</th><th>Target</th><th>Equipment</th><th>Motion</th><th>Status</th></tr></thead>
         <tbody>${list.map(t => {
           const e = S.effective(t), b = S.building(t.buildingId);
           return `<tr class="row-link" data-href="#/thermostat/${t.id}">
@@ -129,7 +129,7 @@ window.Views = (function () {
       title: 'Overview', live: true,
       html: `
         <div class="page-head"><h1>Overview</h1>
-          <p class="sub">${esc(Perm.ROLES[u.role])} · ${plural(blds.length, 'building')}</p></div>
+          <p class="sub">${esc(Perm.ROLES[u.role])} · ${plural(blds.length, 'area')}</p></div>
         ${kpis([
           ['Thermostats', ts.length, '', 'all'],
           ['Online', online.length, offline ? 'warn' : 'ok', 'online'],
@@ -140,7 +140,7 @@ window.Views = (function () {
           ['Smart recovery', holds.recovery, 'recovery', 'recovery'],
           ['Heating / cooling', `${ts.filter(t => t.equipment === 'heating').length} / ${ts.filter(t => t.equipment === 'cooling').length}`, '', 'running'],
         ], filter)}
-        ${!blds.length ? `<div class="empty">No buildings assigned to you yet.</div>` : filter ? thermostatList(filter, ts) : sections}`,
+        ${!blds.length ? `<div class="empty">No areas assigned to you yet.</div>` : filter ? thermostatList(filter, ts) : sections}`,
     };
   }
 
@@ -269,7 +269,7 @@ window.Views = (function () {
               <span><span class="label">After hours</span><span class="t-heat">${UI.temp(s.unoccupied.heat)}</span> – <span class="t-cool">${UI.temp(s.unoccupied.cool)}</span></span>
             </div>
             <div class="bcard-stats">
-              <span>${plural(ts.length, 'thermostat')} in ${plural(blds.length, 'building')}</span>
+              <span>${plural(ts.length, 'thermostat')} in ${plural(blds.length, 'area')}</span>
               <span class="${s.motionRule.enabled ? 'c-motion' : ''}">Motion override ${s.motionRule.enabled ? 'on' : 'off'}</span>
               <span class="${s.recovery.enabled ? 'c-recovery' : ''}">Smart recovery ${s.recovery.enabled ? 'on' : 'off'}</span>
             </div></a>`;
@@ -280,7 +280,7 @@ window.Views = (function () {
     return {
       title: 'Schedules',
       html: `<div class="page-head"><h1>Schedules</h1>
-        <p class="sub">Build a profile once (like "Office Hours") and assign it to any thermostats in any building.</p></div>${sections}`,
+        <p class="sub">Build a profile once (like "Office Hours") and assign it to any thermostats in any area.</p></div>${sections}`,
     };
   }
 
@@ -301,7 +301,7 @@ window.Views = (function () {
     const list = (S.state.oneTimeSchedules || []).filter(o => o.businessId === biz.id && o.end > now);
     const canCreate = S.state.buildings.some(b => b.businessId === biz.id && Perm.canControl(u, b));
     const editing = otDraft && otDraft.businessId === biz.id;
-    const targets = o => [...o.buildingIds.map(id => S.building(id) ? esc(S.building(id).name) + ' (whole building)' : null),
+    const targets = o => [...o.buildingIds.map(id => S.building(id) ? esc(S.building(id).name) + ' (whole area)' : null),
       ...o.thermostatIds.map(id => { const t = S.thermostat(id); return t ? esc((t.buildingId ? S.buildingOf(t).name + ' / ' : '') + t.name) : null; })]
       .filter(Boolean).join(', ') || 'Nothing';
     return `<div class="row-between section-head"><h2 class="section-title">One-time schedules</h2>
@@ -341,11 +341,11 @@ window.Views = (function () {
       </div>
       <label class="check"><input type="checkbox" id="ot-recover"${d.recover ? ' checked' : ''}>
         Be at temperature by the start (starts up to 2 hours early, like smart recovery)</label>
-      <div class="label">Where: tick a whole building, or single thermostats</div>
+      <div class="label">Where: tick a whole area, or single thermostats</div>
       ${blds.map(b => {
         const whole = d.buildingIds.includes(b.id);
         return `<div class="assign-bld"><label class="check assign-name"><input type="checkbox" data-ot-bld="${b.id}"${whole ? ' checked' : ''}>
-            ${esc(b.name)} <span class="muted small">(whole building)</span></label>
+            ${esc(b.name)} <span class="muted small">(whole area)</span></label>
           ${whole ? '' : `<div class="checks">${S.thermostatsIn(b.id).map(t => `<label class="check">
             <input type="checkbox" data-ot-t="${t.id}"${d.thermostatIds.includes(t.id) ? ' checked' : ''}> ${esc(t.name)}</label>`).join('')}</div>`}
         </div>`;
@@ -420,7 +420,7 @@ window.Views = (function () {
             : `<h1>${esc(d.name)}</h1>`}
           <p class="sub">${esc(S.business(bizId).name)}${isNew ? '' : ' · used by ' + plural(usedCount, 'thermostat')}</p></div>
         ${canEdit ? '' : `<div class="alert info">${assignable
-          ? 'This profile is used outside your buildings, so only a Business Admin can change it. You can still assign it to your thermostats below.'
+          ? 'This profile is used outside your areas, so only a Business Admin can change it. You can still assign it to your thermostats below.'
           : 'You have view-only access to this profile.'}</div>`}
 
         <div class="card pad">
@@ -489,7 +489,7 @@ window.Views = (function () {
           <h3>Smart recovery</h3>
           <p class="hint">Starts heating or cooling just early enough to reach the occupied temperature right at opening time,
             based on how fast each thermostat's space actually warms or cools. Staggering spreads start times across
-            thermostats in the same building so they don't all kick on at once (lower peak demand).</p>
+            thermostats in the same area so they don't all kick on at once (lower peak demand).</p>
           <label class="check"><input type="checkbox" data-recovery="enabled"${d.recovery.enabled ? ' checked' : ''}${dis}> Enable smart recovery</label>
           <div class="form-grid">
             <label class="field">Start no more than
@@ -590,10 +590,10 @@ window.Views = (function () {
           ${motion.loaded ? UI.motionTimeline(motion) : '<p class="muted">Loading motion history…</p>'}
         </div>
         ${Perm.isBusinessAdmin(u, t.businessId) ? `<div class="card pad">
-          <h3>Name and building</h3>
+          <h3>Name and area</h3>
           <div class="setup-row">
             <input class="input" id="tn-${t.id}" value="${esc(t.name)}" aria-label="Thermostat name">
-            <select class="input" id="tb-${t.id}" aria-label="Building">${S.state.buildings.filter(x => x.businessId === t.businessId).map(x =>
+            <select class="input" id="tb-${t.id}" aria-label="Area">${S.state.buildings.filter(x => x.businessId === t.businessId).map(x =>
               `<option value="${x.id}"${x.id === t.buildingId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
             <button class="btn small primary" data-action="t-edit" data-id="${t.id}">Save</button>
           </div>
@@ -657,7 +657,7 @@ window.Views = (function () {
         ] : [['Profile', t.disabled ? 'None (disabled)' : 'None assigned']])}</div>
         <div><h4>Device</h4>${rows([
           ['Name', esc(t.name)],
-          ['Building', esc(b.name)],
+          ['Area', esc(b.name)],
           ['Business', esc(biz.name)],
           ['Model', esc(t.model)],
           ['Hub entity', `<code>${esc(t.entity || '—')}</code>`],
@@ -704,7 +704,7 @@ window.Views = (function () {
           People from other organizations can be added by their work email too.</p>
         ${editing ? userForm(blds) : ''}
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Buildings</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Areas</th><th></th></tr></thead>
           <tbody>${users.map(x => `<tr>
             <td>${esc(x.name)}</td><td>${esc(x.email)}</td><td>${esc(Perm.ROLES[x.role])}</td>
             <td>${x.role === 'business_admin' || !x.buildingIds.length ? 'All' : x.buildingIds.map(id => esc(S.building(id).name)).join(', ')}</td>
@@ -719,7 +719,7 @@ window.Views = (function () {
     return {
       title: 'Users',
       html: `<div class="page-head"><h1>Users & permissions</h1>
-        <p class="sub">Business Admins manage everything in their business. Building Managers control and schedule their assigned buildings. Viewers can only look.</p></div>${sections}`,
+        <p class="sub">Business Admins manage everything in their business. Area Managers control and schedule their assigned areas. Viewers can only look.</p></div>${sections}`,
     };
   }
 
@@ -738,7 +738,7 @@ window.Views = (function () {
         to ${esc(CONFIG.API_URL)}.</div>` : ''}
       ${editing ? keyForm(blds) : ''}
       ${keys.length ? `<div class="table-wrap"><table class="table">
-        <thead><tr><th>Name</th><th>Key</th><th>Role</th><th>Buildings</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Key</th><th>Role</th><th>Areas</th><th>Created</th><th>Last used</th><th></th></tr></thead>
         <tbody>${keys.map(k => `<tr>
           <td>${esc(k.name)}</td><td><code>${esc(k.prefix)}…</code></td><td>${esc(Perm.ROLES[k.role])}</td><td>${scope(k)}</td>
           <td class="nowrap">${UI.dateTime(k.createdAt)}<br><span class="muted">${esc(k.createdBy)}</span></td>
@@ -758,7 +758,7 @@ window.Views = (function () {
         <label class="field">Role<select class="input" id="kf-role">${roles.map(r =>
           `<option value="${r}"${r === d.role ? ' selected' : ''}>${Perm.ROLES[r]}</option>`).join('')}</select></label>
       </div>
-      ${scoped ? `<div class="label">Buildings (none checked = all buildings)</div>
+      ${scoped ? `<div class="label">Areas (none checked = all areas)</div>
         <div class="checks">${blds.map(b => `<label class="check"><input type="checkbox" data-kf-bld="${b.id}"${d.buildingIds.includes(b.id) ? ' checked' : ''}> ${esc(b.name)}</label>`).join('')}</div>` : ''}
       <div class="actions">
         <button class="btn primary" data-action="key-create">Create key</button>
@@ -778,7 +778,7 @@ window.Views = (function () {
         <label class="field">Role<select class="input" id="uf-role">${roles.map(r =>
           `<option value="${r}"${r === d.role ? ' selected' : ''}>${Perm.ROLES[r]}</option>`).join('')}</select></label>
       </div>
-      ${scoped ? `<div class="label">Buildings (none checked = all buildings)</div>
+      ${scoped ? `<div class="label">Areas (none checked = all areas)</div>
         <div class="checks">${blds.map(b => `<label class="check"><input type="checkbox" data-uf-bld="${b.id}"${d.buildingIds.includes(b.id) ? ' checked' : ''}> ${esc(b.name)}</label>`).join('')}</div>` : ''}
       <div class="actions">
         <button class="btn primary" data-action="user-save">Save</button>
@@ -848,33 +848,33 @@ window.Views = (function () {
             HomeKit code from its screen (Main Menu → Settings → HomeKit).</li>
           <li>After pairing, on each thermostat set Main Menu → Preferences → Hold Action to “Until You change it”,
             so it keeps the hub’s settings.</li>
-          <li>Back here: place each new thermostat in a building and give it a schedule profile.</li>
+          <li>Back here: place each new thermostat in an area and give it a schedule profile.</li>
         </ol>
         <p>Updating: just run the newest installer on the hub PC. Its token and pairings are kept.</p>
       </details>
 
-      <h3>Buildings</h3>
+      <h3>Areas</h3>
       <div class="setup-list">${blds.map(b => {
         const n = S.thermostatsIn(b.id).length;
         return `<div class="setup-row">
-          <input class="input" id="bn-${b.id}" value="${esc(b.name)}" aria-label="Building name">
+          <input class="input" id="bn-${b.id}" value="${esc(b.name)}" aria-label="Area name">
           <button class="btn small" data-action="bld-rename" data-id="${b.id}">Rename</button>
           <span class="muted small">${plural(n, 'thermostat')}</span>
           ${n ? '' : `<button class="btn small ghost danger" data-action="bld-delete" data-id="${b.id}">Delete</button>`}
         </div>`;
-      }).join('') || '<p class="muted">No buildings yet.</p>'}</div>
+      }).join('') || '<p class="muted">No areas yet.</p>'}</div>
       <div class="setup-row">
-        <input class="input" id="nbld-${biz.id}" placeholder="New building name" aria-label="New building name">
-        <button class="btn small" data-action="bld-create" data-biz="${biz.id}">Add building</button>
+        <input class="input" id="nbld-${biz.id}" placeholder="New area name" aria-label="New area name">
+        <button class="btn small" data-action="bld-create" data-biz="${biz.id}">Add area</button>
       </div>
 
       <h3>New thermostats</h3>
-      ${unplaced.length ? `<p class="hint">Found by the hub. Name each one and choose its building, then give it a schedule profile.</p>
+      ${unplaced.length ? `<p class="hint">Found by the hub. Name each one and choose its area, then give it a schedule profile.</p>
         <p class="hint"><strong>After pairing,</strong> on the thermostat set Main Menu → Preferences → Hold Action to
           “Until You change it”, so it keeps the hub’s settings.</p>
         <div class="setup-list">${unplaced.map(t => `<div class="setup-row">
           <input class="input" id="tn-${t.id}" value="${esc(t.name)}" aria-label="Thermostat name">
-          <select class="input" id="tb-${t.id}" aria-label="Building"><option value="">Choose building…</option>
+          <select class="input" id="tb-${t.id}" aria-label="Area"><option value="">Choose area…</option>
             ${blds.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>
           <button class="btn small primary" data-action="t-place" data-id="${t.id}">Save</button>
         </div>`).join('')}</div>`
@@ -1022,7 +1022,7 @@ window.Views = (function () {
       const d = otDraft;
       if (!d.name) throw new Error('Give the one-time schedule a name.');
       if (!Number.isFinite(d.start) || !Number.isFinite(d.end)) throw new Error('Enter a start and an end time.');
-      if (!d.buildingIds.length && !d.thermostatIds.length) throw new Error('Choose at least one building or thermostat.');
+      if (!d.buildingIds.length && !d.thermostatIds.length) throw new Error('Choose at least one area or thermostat.');
       // Thermostats inside a whole building are already covered.
       d.thermostatIds = d.thermostatIds.filter(id => !d.buildingIds.includes(S.thermostat(id).buildingId));
       otDraft = null;  // the save re-renders the page; close the form unless it fails
@@ -1074,20 +1074,20 @@ window.Views = (function () {
     },
     'bld-create': async el => {
       await S.actions.createBuilding(el.dataset.biz, val('nbld-' + el.dataset.biz).trim());
-      UI.toast('Building added');
+      UI.toast('Area added');
     },
-    'bld-rename': async el => { await S.actions.updateBuilding(el.dataset.id, val('bn-' + el.dataset.id).trim()); UI.toast('Building renamed'); },
+    'bld-rename': async el => { await S.actions.updateBuilding(el.dataset.id, val('bn-' + el.dataset.id).trim()); UI.toast('Area renamed'); },
     'bld-delete': async el => {
       if (el.dataset.confirm !== 'yes') { el.dataset.confirm = 'yes'; el.textContent = 'Click again to delete'; return 'dirty'; }
       await S.actions.deleteBuilding(el.dataset.id);
-      UI.toast('Building deleted');
+      UI.toast('Area deleted');
     },
     't-place': async el => {
       const id = el.dataset.id;
       const buildingId = val('tb-' + id);
-      if (!buildingId) throw new Error('Choose a building.');
+      if (!buildingId) throw new Error('Choose an area.');
       await S.actions.updateThermostat(id, { name: val('tn-' + id).trim(), buildingId });
-      UI.toast('Thermostat placed. Give it a schedule profile on the building’s Schedules tab, and on the thermostat set Main Menu → Preferences → Hold Action to “Until You change it”.');
+      UI.toast('Thermostat placed. Give it a schedule profile on the area’s Schedules tab, and on the thermostat set Main Menu → Preferences → Hold Action to “Until You change it”.');
     },
     't-disable': async el => {
       const t = S.thermostat(el.dataset.id), disabled = !!el.dataset.disable;

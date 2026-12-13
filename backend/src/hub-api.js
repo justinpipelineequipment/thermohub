@@ -113,7 +113,7 @@ export async function report({ env, hub, body }) {
         env.DB.prepare('INSERT INTO thermostats (id, business_id, name, entity, model, state, reported_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
           .bind(newIdValue, hub.businessId, name, entity, model, state, now),
         env.DB.prepare('INSERT INTO audit (ts, business_id, user_name, text, thermostat_id) VALUES (?, ?, ?, ?, ?)')
-          .bind(now, hub.businessId, 'Hub', `New thermostat found: ${name}. Assign it to a building.`, newIdValue));
+          .bind(now, hub.businessId, 'Hub', `New thermostat found: ${name}. Assign it to an area.`, newIdValue));
       if (clean.occupied) stmts.push(...motionStart(newIdValue));
     }
   }

@@ -150,7 +150,7 @@ setTimeout(refresh, 4000);
             return await discover(request, f'Pairing failed: {ex or type(ex).__name__}', True)
         await engine.tick()
         return await index(request, f'Paired as {entity}. {HOLD_HINT.replace("After pairing, on", "Now, on")} '
-                           f'Then in the dashboard, assign it to a building and a schedule.')
+                           f'Then in the dashboard, assign it to an area and a schedule.')
 
     async def unpair(request):
         alias = (await request.post()).get('alias', '')

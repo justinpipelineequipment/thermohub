@@ -3,7 +3,7 @@ window.Perm = (function () {
   const ROLES = {
     platform_admin: 'Platform Admin',
     business_admin: 'Business Admin',
-    building_manager: 'Building Manager',
+    building_manager: 'Area Manager',
     viewer: 'Viewer',
   };
 
