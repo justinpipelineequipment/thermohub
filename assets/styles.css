@@ -232,6 +232,8 @@ dl.details dt { color: var(--text-2); }
 dl.details dd { margin: 0; }
 .mode-heat { color: var(--heat); font-weight: 600; }
 .mode-cool { color: var(--cool); font-weight: 600; }
+.t-heat { color: #ea580c; font-weight: 600; }   /* heat setpoints: orange */
+.t-cool { color: var(--cool); font-weight: 600; } /* cool setpoints: blue */
 .tile.disabled { color: var(--danger); border-color: var(--danger); }
 .tile.disabled .tile-mode { font-weight: 700; opacity: 1; }
 .tile-mode { font-size: .7rem; font-weight: 500; margin-left: .3rem; opacity: .8; }
