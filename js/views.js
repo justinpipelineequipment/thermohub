@@ -64,6 +64,7 @@ window.Views = (function () {
   }
 
   function statusCell(t, e) {
+    if (t.disabled) return badge('Disabled', 'muted');
     return `${t.offlineSince ? badge('Not responding', 'danger') + ' ' : ''}${t.alert ? badge('Alert', 'danger') + ' ' : ''}${UI.holdBadge(e)}`;
   }
 
@@ -519,10 +520,12 @@ window.Views = (function () {
     const b = S.buildingOf(t);
     if (!Perm.canViewBuilding(u, b)) return notFound();
     const online = S.hubOnline(t);
-    const canCtl = Perm.canControl(u, b) && online;
+    const canCtl = Perm.canControl(u, b) && online && !t.disabled;
     const e = S.effective(t);
     const s = S.scheduleOf(t);
     const events = S.state.audit.filter(a => a.thermostatId === t.id).slice(0, 8);
+    const disabledNote = `<div class="alert info"><strong>Disabled.</strong> The hub keeps this thermostat Off and ignores
+      schedules, holds and motion.${Perm.isBusinessAdmin(u, t.businessId) ? ' To use it again, click Enable on the <a href="#/setup">Setup</a> page.' : ''}</div>`;
     const modes = ['heat', 'cool', 'auto', 'off'];
     const motion = S.motionHistory(t.id);
 
@@ -532,6 +535,7 @@ window.Views = (function () {
         <a class="back" href="#/building/${b.id}">← ${esc(b.name)}</a>
         <div class="page-head"><h1>${esc(t.name)}</h1><p class="sub">${esc(b.name)} · ${esc(t.model)}</p></div>
         ${online ? '' : `<div class="alert danger">Hub offline. Showing last known values.</div>`}
+        ${t.disabled ? disabledNote : ''}
         ${online && t.offlineSince ? `<div class="alert danger"><strong>Not responding</strong> since ${UI.when(t.offlineSince)}.
           The hub can't reach this thermostat (power, Wi-Fi or network). Showing last known values.</div>` : ''}
         ${t.alert ? `<div class="alert danger"><strong>Thermostat alert</strong>${t.alertSince ? ` (since ${UI.when(t.alertSince)})` : ''}: ${esc(/[.!?…]$/.test(t.alert) ? t.alert : t.alert + '…')}</div>` : ''}
@@ -547,7 +551,7 @@ window.Views = (function () {
             </div>
             <div class="tstat-status">${UI.holdBadge(e)}</div>
             <div class="label">Schedule profile</div>
-            ${Perm.canAssignSchedule(u, b) ? scheduleSelect(t, `data-assign="${t.id}"`) : ''}
+            ${Perm.canAssignSchedule(u, b) && !t.disabled ? scheduleSelect(t, `data-assign="${t.id}"`) : ''}
             ${s.id ? `<a href="#/schedules/${s.id}" class="small">${Perm.canAssignSchedule(u, b) ? 'View profile' : esc(s.name)}</a>` : ''}
             <p class="muted small">${esc(UI.hoursSummary(s.days))}</p>
             <div class="label">Smart recovery</div>
@@ -573,7 +577,7 @@ window.Views = (function () {
                 <button class="btn primary" data-action="hold" data-id="${t.id}">Apply hold</button>
                 ${e.hold ? `<button class="btn" data-action="resume" data-id="${t.id}">Resume schedule</button>` : ''}
               </div>`
-              : `<p class="muted">${online ? 'You have view-only access.' : 'Controls are unavailable while the hub is offline.'}</p>`}
+              : `<p class="muted">${t.disabled ? 'This thermostat is disabled.' : online ? 'You have view-only access.' : 'Controls are unavailable while the hub is offline.'}</p>`}
           </div>
         </div>
         <div class="card pad">
@@ -745,6 +749,8 @@ window.Views = (function () {
   function bizSetup(biz) {
     const blds = S.state.buildings.filter(b => b.businessId === biz.id);
     const unplaced = S.unplacedIn(biz.id);
+    const placed = S.state.thermostats.filter(t => t.businessId === biz.id && t.buildingId)
+      .sort((a, b) => a.name.localeCompare(b.name));
     const count = S.state.thermostats.filter(t => t.businessId === biz.id).length;
     const token = shownToken && shownToken.bizId === biz.id ? shownToken.token : null;
     const hubBadge = biz.hub.online ? badge('Hub online', 'ok') : biz.hub.paired ? badge('Hub offline', 'danger') : badge('No hub yet', 'muted');
@@ -807,6 +813,18 @@ window.Views = (function () {
           <button class="btn small primary" data-action="t-place" data-id="${t.id}">Save</button>
         </div>`).join('')}</div>`
         : '<p class="muted">None waiting. Thermostats the hub finds will appear here.</p>'}
+
+      <h3>Disable thermostats</h3>
+      <p class="hint">For broken or unused equipment. A disabled thermostat is kept <strong>Off</strong> by the hub and ignores
+        schedules, holds, motion and one-time schedules (its schedule profile is removed). Enabling it leaves it Off until
+        you choose a mode and a schedule profile.</p>
+      ${placed.length ? `<div class="setup-list">${placed.map(t => `<div class="setup-row">
+          <span class="grow"><a href="#/thermostat/${t.id}">${esc(t.name)}</a>
+            <span class="muted small">${esc((S.building(t.buildingId) || {}).name || '')}</span></span>
+          ${t.disabled ? badge('Disabled', 'danger') : ''}
+          <button class="btn small ${t.disabled ? '' : 'ghost danger'}" data-action="t-disable" data-id="${t.id}"
+            data-disable="${t.disabled ? '' : '1'}">${t.disabled ? 'Enable' : 'Disable'}</button>
+        </div>`).join('')}</div>` : '<p class="muted">No thermostats placed yet.</p>'}
     </section>`;
   }
 
@@ -1004,6 +1022,13 @@ window.Views = (function () {
       if (!buildingId) throw new Error('Choose a building.');
       await S.actions.updateThermostat(id, { name: val('tn-' + id).trim(), buildingId });
       UI.toast('Thermostat placed. Give it a schedule profile on the building’s Schedules tab, and on the thermostat set Main Menu → Preferences → Hold Action to “Until You change it”.');
+    },
+    't-disable': async el => {
+      const t = S.thermostat(el.dataset.id), disabled = !!el.dataset.disable;
+      if (disabled && !confirm(`Disable ${t.name}? The hub will turn it Off and keep it Off, and its schedule profile is removed.`)) return;
+      await S.actions.updateThermostat(t.id, { disabled });
+      UI.toast(disabled ? `${t.name} disabled: kept Off` : `${t.name} enabled. It stays Off until you choose a mode and a schedule profile.`);
+      return 'rerender';
     },
     't-edit': async el => {
       const id = el.dataset.id;

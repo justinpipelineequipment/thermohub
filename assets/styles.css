@@ -275,6 +275,7 @@ td.mode-cool { color: var(--cool); font-weight: 600; }
 .setup-list { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .6rem; }
 .setup-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .setup-row .input { min-width: 0; flex: 0 1 240px; }
+.setup-row .grow { flex: 1 1 200px; }
 .token { display: block; margin: .5rem 0; padding: .5rem; background: var(--surface); color: var(--text);
   border-radius: 6px; font-family: ui-monospace, Consolas, monospace; word-break: break-all; user-select: all; }
 body.busy { cursor: progress; }

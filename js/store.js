@@ -405,6 +405,13 @@ window.Store = (function () {
       requireAdmin(t.businessId);
       if (data.name !== undefined) t.name = data.name || t.name;
       if (data.buildingId !== undefined) t.buildingId = data.buildingId || null;
+      if (typeof data.disabled === 'boolean') {
+        t.disabled = data.disabled;
+        if (data.disabled) Object.assign(t, { mode: 'off', scheduleId: null, hold: null, recovering: null });
+        log(t.businessId, data.disabled ? `Disabled "${t.name}": kept Off, schedule removed` : `Enabled "${t.name}"`, id);
+        emit('data');
+        return;
+      }
       log(t.businessId, `Updated thermostat "${t.name}"`, id);
       emit('data');
     },

@@ -61,7 +61,8 @@ CREATE TABLE IF NOT EXISTS thermostats (
   entity       TEXT NOT NULL,                   -- Home Assistant entity id on the hub
   model        TEXT,
   mode         TEXT NOT NULL DEFAULT 'auto',
-  hold         TEXT,                            -- JSON manual hold, or NULL
+  disabled     INTEGER NOT NULL DEFAULT 0,      -- 1: kept Off, ignores schedules/holds/motion (Setup → Disable)
+  hold        TEXT,                            -- JSON manual hold, or NULL
   hold_seq     INTEGER NOT NULL DEFAULT 0,      -- bumped on hold/resume so the hub applies it once
   state        TEXT,                            -- JSON last report from the hub
   reported_at  INTEGER,

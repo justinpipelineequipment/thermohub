@@ -93,7 +93,7 @@ async function requireControlAll(env, user, r) {
 // The thermostats a schedule covers right now (a building's thermostats are looked up at the time).
 async function targets(env, r) {
   const o = oneTimeOut(r);
-  return all(env, `SELECT * FROM thermostats WHERE business_id = ? AND (id IN (${o.thermostatIds.map(() => '?').join(',')})
+  return all(env, `SELECT * FROM thermostats WHERE business_id = ? AND disabled = 0 AND (id IN (${o.thermostatIds.map(() => '?').join(',')})
     OR building_id IN (${o.buildingIds.map(() => '?').join(',')}))`, r.business_id, ...o.thermostatIds, ...o.buildingIds);
 }
 

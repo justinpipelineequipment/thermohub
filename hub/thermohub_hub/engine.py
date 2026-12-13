@@ -135,6 +135,10 @@ class Engine:
         sched = self._schedule(cfg.get('scheduleId')) if cfg else logic.NO_SCHEDULE
         if t.hold and t.hold.get('until') and t.hold['until'] <= now:
             t.hold = None
+        if cfg and cfg.get('disabled'):  # Setup → Disable: keep it Off; no schedule, holds, motion or one-times
+            t.hold, t.recovering, t.mode = None, None, 'off'
+            await self._write(dev, t, now, ('off', None, None), 'disabled')
+            return
         if cfg:
             self._one_times(t, cfg, now)
         if sched is logic.NO_SCHEDULE and not logic.active_hold(t, now):
@@ -151,7 +155,10 @@ class Engine:
             self.event(t, msg, 'Smart recovery')
 
         e = logic.effective(t, sched, now)
-        desired = (t.mode, e['heat'], e['cool'])
+        await self._write(dev, t, now, (t.mode, e['heat'], e['cool']), e['source'])
+
+    async def _write(self, dev, t, now, desired, source):
+        """Send (mode, heat, cool) to the thermostat unless it already matches or was just sent."""
         t.in_sync = self._matches(t.reading, *desired)
         if t.in_sync:
             return
@@ -161,7 +168,7 @@ class Engine:
         t.last_write = (desired, now)
         try:
             await dev.write(*desired)
-            log.info('Set %s: mode %s, heat %s, cool %s (%s)', t.entity, *desired, e['source'])
+            log.info('Set %s: mode %s, heat %s, cool %s (%s)', t.entity, *desired, source)
         except Exception as ex:  # noqa: BLE001
             log.warning('Writing %s failed: %s', t.entity, ex)
 

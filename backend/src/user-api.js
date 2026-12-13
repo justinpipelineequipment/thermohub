@@ -30,6 +30,7 @@ function thermostatOut(r) {
     equipment: s.equipment || 'idle', rates: s.rates || { cool: 4, heat: 5 }, recovering: s.recovering ?? null,
     alert: s.alert || null, alertSince: s.alertSince ?? null, offlineSince: s.offlineSince ?? null,
     setting: s.setting || null,  // what the thermostat itself is set to: { mode, heat, cool }
+    disabled: !!r.disabled,
     // Once the hub has applied the latest hold request it reports the hold it is actually running
     // (including motion holds); until then show what was requested.
     hold: s.holdSeq === r.hold_seq ? (s.hold || null) : parse(r.hold),
@@ -76,6 +77,7 @@ export async function getThermostat(env, id) {
 function requireControl(u, t) {
   const ok = t.building ? P.canControl(u, t.building) : P.isBusinessAdmin(u, t.row.business_id);
   if (!ok) throw new HttpError(403, 'You do not have permission to control this thermostat.');
+  if (t.row.disabled) throw new HttpError(400, `${t.row.name} is disabled. Enable it on the Setup page first.`);
 }
 function requireAdmin(u, bizId) {
   if (!P.isBusinessAdmin(u, bizId)) throw new HttpError(403, 'Only Business Admins can do that.');
@@ -263,7 +265,7 @@ export async function assignSchedule({ env, user, body }) {
   const stmts = [];
   for (const id of ids) {
     const t = await getThermostat(env, id);
-    if (t.row.business_id !== s.businessId || t.row.schedule_id === s.id) continue;
+    if (t.row.business_id !== s.businessId || t.row.schedule_id === s.id || t.row.disabled) continue;
     const ok = t.building ? P.canAssignSchedule(user, t.building) : P.isBusinessAdmin(user, s.businessId);
     if (!ok) continue;
     stmts.push(env.DB.prepare('UPDATE thermostats SET schedule_id = ? WHERE id = ?').bind(s.id, id));
@@ -470,9 +472,26 @@ export async function deleteBuilding({ env, user, params: [id] }) {
 }
 
 // Admins name newly discovered thermostats and place them in a building.
+// Disable: the hub keeps it Off; its schedule profile and any hold are removed. Enable: it stays Off (and without a
+// schedule) until someone picks a mode and a profile.
+async function setDisabled(env, user, t, disabled) {
+  if (!!t.row.disabled === disabled) return;
+  const id = t.row.id;
+  await env.DB.batch([
+    disabled
+      ? env.DB.prepare(`UPDATE thermostats SET disabled = 1, mode = 'off', schedule_id = NULL, hold = NULL,
+          hold_seq = hold_seq + 1 WHERE id = ?`).bind(id)
+      : env.DB.prepare('UPDATE thermostats SET disabled = 0 WHERE id = ?').bind(id),
+    bumpStmt(env, t.row.business_id),
+    auditStmt(env, t.row.business_id, user.name, disabled
+      ? `Disabled ${t.label}: kept Off, schedule removed` : `Enabled ${t.label} (still Off until a mode is chosen)`, id),
+  ]);
+}
+
 export async function updateThermostat({ env, user, params: [id], body }) {
   const t = await getThermostat(env, id);
   requireAdmin(user, t.row.business_id);
+  if (typeof body.disabled === 'boolean') return setDisabled(env, user, t, body.disabled);
   const name = String(body.name || t.row.name).trim().slice(0, 80);
   let buildingId = body.buildingId === undefined ? t.row.building_id : body.buildingId;
   if (buildingId) {

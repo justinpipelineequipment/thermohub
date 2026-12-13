@@ -60,7 +60,8 @@ export async function config({ env, hub }) {
     schedules: sRows.results.map(r => ({ id: r.id, name: r.name, ...JSON.parse(r.data) })),
     thermostats: tRows.results.map(r => ({
       id: r.id, entity: r.entity, name: r.name, buildingId: r.building_id, scheduleId: r.schedule_id,
-      mode: r.mode, hold: r.hold ? JSON.parse(r.hold) : null, holdSeq: r.hold_seq,
+      mode: r.disabled ? 'off' : r.mode, hold: r.hold && !r.disabled ? JSON.parse(r.hold) : null, holdSeq: r.hold_seq,
+      disabled: !!r.disabled,  // hub 0.2.7+: keep it Off and ignore schedules, holds and motion
     })),
     oneTimes,
   };

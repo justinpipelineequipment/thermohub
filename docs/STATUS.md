@@ -102,3 +102,7 @@ Ideas: email on new alert (paused; sender will be Microsoft 365 via Graph, recip
 4. Then pair the rest.
 
 Later: code-sign the installer (removes the SmartScreen warning); ecobee cloud API if ecobee grants access.
+Hub 0.2.7 (built 2026-12-12): Setup → Disable thermostats. Disabled (`thermostats.disabled`, migration
+2026-12-12-thermostat-disabled.sql applied): hub keeps it Off, ignores schedule/holds/motion/one-time; disabling removes
+its profile and hold; API refuses mode/hold/assign on it. Enable leaves it Off. Not yet installed at either site.
+Decision 2026-12-12: keep all thermostats in Auto (profiles have heat and cool setpoints). PartyZoneEast/West are broken.
