@@ -2,7 +2,7 @@
 window.Views = (function () {
   const S = Store, esc = UI.esc, badge = UI.badge;
   const DAY_LABELS = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
-  const OPEN_BADGE = { open: ['Open', 'ok'], closed: ['After hours', 'muted'], partial: ['Partly open', 'ok'] };
+  const OPEN_BADGE = { open: ['Open', 'ok'], closed: ['After hours', 'muted'], partial: ['Partly open', 'ok'], none: ['No schedule', 'muted'] };
   const clone = o => JSON.parse(JSON.stringify(o));
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -43,6 +43,15 @@ window.Views = (function () {
     running: ['Heating / cooling', t => t.equipment === 'heating' || t.equipment === 'cooling'],
   };
 
+  // The thermostat's system mode as it reports it.
+  const MODE_LABEL = { heat: 'Heat', cool: 'Cool', auto: 'Auto', off: 'Off' };
+  const modeLabel = t => MODE_LABEL[t.mode] || '—';
+  function modeSummary(ts) {
+    const counts = {};
+    ts.forEach(t => { if (MODE_LABEL[t.mode]) counts[t.mode] = (counts[t.mode] || 0) + 1; });
+    return Object.keys(MODE_LABEL).filter(m => counts[m]).map(m => `${MODE_LABEL[m]} ${counts[m]}`).join(' · ');
+  }
+
   function statusCell(t, e) {
     return `${t.offlineSince ? badge('Not responding', 'danger') + ' ' : ''}${t.alert ? badge('Alert', 'danger') + ' ' : ''}${UI.holdBadge(e)}`;
   }
@@ -54,13 +63,14 @@ window.Views = (function () {
       <div class="row-between section-head"><h2 class="section-title">${esc(heading)} (${list.length})</h2>
         <a class="btn small ghost" href="#/">Show buildings</a></div>
       ${list.length ? `<div class="table-wrap"><table class="table">
-        <thead><tr><th>Thermostat</th><th>Building</th><th>Temp</th><th>Target</th><th>Equipment</th><th>Motion</th><th>Status</th></tr></thead>
+        <thead><tr><th>Thermostat</th><th>Building</th><th>Temp</th><th>Mode</th><th>Target</th><th>Equipment</th><th>Motion</th><th>Status</th></tr></thead>
         <tbody>${list.map(t => {
           const e = S.effective(t), b = S.building(t.buildingId);
           return `<tr class="row-link" data-href="#/thermostat/${t.id}">
             <td><a href="#/thermostat/${t.id}">${esc(t.name)}</a>${t.alert ? `<div class="small c-danger">${esc(t.alert)}</div>` : ''}</td>
             <td class="nowrap">${b ? esc(b.name) : '—'}</td>
             <td class="num strong">${UI.temp(t.temp)}</td>
+            <td class="nowrap mode-${t.mode}">${modeLabel(t)}</td>
             <td class="num nowrap">${UI.temp(e.heat)}–${UI.temp(e.cool)}</td>
             <td>${UI.equipBadge(t)}</td>
             <td class="nowrap">${UI.motionDot(t)}</td>
@@ -138,6 +148,7 @@ window.Views = (function () {
       <div class="bcard-stats">
         ${alerts ? `<span class="c-danger">${plural(alerts, 'alert')}</span>` : ''}
         <span>${plural(ts.length, 'thermostat')}</span>
+        ${modeSummary(ts) ? `<span>Mode: <strong>${modeSummary(ts)}</strong></span>` : ''}
         <span>${motion} with motion</span>
         ${holds.motion ? `<span class="c-motion">${holds.motion} motion override</span>` : ''}
         ${holds.manual ? `<span class="c-hold">${holds.manual} manual hold</span>` : ''}
@@ -145,7 +156,7 @@ window.Views = (function () {
         ${holds.recovery ? `<span class="c-recovery">${holds.recovery} recovering</span>` : ''}
       </div>
       <div class="tiles">${ts.map(t =>
-        `<span class="tile ${t.equipment}${t.occupied ? ' occ' : ''}" title="${esc(t.name)}: ${UI.temp(t.temp)}, ${t.equipment}${t.occupied ? ', motion' : ''}">${UI.temp(t.temp)}</span>`).join('')}</div>
+        `<span class="tile ${t.equipment}${t.occupied ? ' occ' : ''}" title="${esc(t.name)}: ${UI.temp(t.temp)}, mode ${modeLabel(t)}, ${t.equipment}${t.occupied ? ', motion' : ''}">${UI.temp(t.temp)}<span class="tile-mode">${modeLabel(t)}</span></span>`).join('')}</div>
     </a>`;
   }
 

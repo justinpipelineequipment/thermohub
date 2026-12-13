@@ -86,7 +86,8 @@ window.Store = (function () {
   // 'open' | 'closed' | 'partial' — based on each thermostat's profile.
   function buildingOpenState(bId) {
     const now = new Date();
-    const ts = thermostatsIn(bId);
+    const ts = thermostatsIn(bId).filter(t => schedule(t.scheduleId));  // only thermostats that follow a schedule
+    if (!ts.length) return 'none';
     const open = ts.filter(t => isScheduledOccupied(scheduleOf(t), now)).length;
     return open === 0 ? 'closed' : open === ts.length ? 'open' : 'partial';
   }
@@ -131,6 +132,7 @@ window.Store = (function () {
     const occ = isScheduledOccupied(s, new Date());
     if (!occ && isRecovering(t)) return { heat: s.occupied.heat, cool: s.occupied.cool, source: 'recovery', readyAt: t.recovering, hold: null };
     const p = occ ? s.occupied : s.unoccupied;
+    if (!schedule(t.scheduleId)) return { heat: p.heat, cool: p.cool, source: 'none', hold: null };
     return { heat: p.heat, cool: p.cool, source: occ ? 'occupied' : 'unoccupied', hold: null };
   }
 
