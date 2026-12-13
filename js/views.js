@@ -584,6 +584,7 @@ window.Views = (function () {
               : `<p class="muted">${t.disabled ? 'This thermostat is disabled.' : online ? 'You have view-only access.' : 'Controls are unavailable while the hub is offline.'}</p>`}
           </div>
         </div>
+        ${thermostatDetails(t, b, s, e)}
         <div class="card pad">
           <h3>Motion, last 24 hours</h3>
           ${motion.loaded ? UI.motionTimeline(motion) : '<p class="muted">Loading motion history…</p>'}
@@ -604,6 +605,67 @@ window.Views = (function () {
             : `<p class="muted">No changes yet.</p>`}
         </div>`,
     };
+  }
+
+  // Everything known about one thermostat, grouped (thermostat page → Details).
+  function thermostatDetails(t, b, s, e) {
+    const biz = S.businessOf(b);
+    const dur = m => m < 60 ? `${m} min` : `${+(m / 60).toFixed(1)} h`;
+    const rows = list => `<dl class="details">${list.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
+    const set = setting(t);
+    const hasSched = !!s.id;
+    const now = new Date();
+    const next = hasSched ? S.nextScheduleChange(s, now) : null;
+    const la = S.localAdjustOf(s), mr = s.motionRule, rc = s.recovery;
+    const h = e.hold;
+    const status = t.disabled ? badge('DISABLED', 'danger')
+      : !biz.hub.online ? badge('Hub offline', 'danger')
+      : t.offlineSince ? `${badge('Not responding', 'danger')} since ${UI.when(t.offlineSince)}`
+      : badge('Online', 'ok');
+    return `<div class="card pad">
+      <h3>Details</h3>
+      <div class="details-grid">
+        <div><h4>Right now</h4>${rows([
+          ['Status', status],
+          ['Room temperature', UI.temp(t.temp)],
+          ['Humidity', t.humidity == null ? '—' : t.humidity + '%'],
+          ['Thermostat set to', `<span class="mode-${set ? set.mode : ''}">${settingText(t)}</span>`],
+          ['Equipment', UI.equipBadge(t)],
+          ['Motion', t.occupied ? '<span class="c-motion">Motion now</span>' : 'None now'],
+          ['Last motion', t.lastMotion ? `${UI.dateTime(t.lastMotion)} (${UI.timeAgo(t.lastMotion)})` : '—'],
+          ['Thermostat alert', t.alert ? `<span class="c-danger">${esc(t.alert)}</span>${t.alertSince ? ` <span class="muted">since ${UI.when(t.alertSince)}</span>` : ''}` : 'None'],
+          ['Last reading', t.reportedAt ? `${UI.dateTime(t.reportedAt)} (${UI.timeAgo(t.reportedAt)})` : '—'],
+        ])}</div>
+        <div><h4>Hub control</h4>${rows([
+          ['Controlled by hub', t.disabled ? 'No: disabled, kept Off' : hasSched || h ? 'Yes' : 'No: watching only (no schedule profile)'],
+          ['Mode in dashboard', MODE_LABEL[t.disabled ? 'off' : t.mode] || '—'],
+          ['Hub target', e.heat == null && e.cool == null ? '—' : `${UI.temp(e.heat)} – ${UI.temp(e.cool)}`],
+          ['Why', UI.holdBadge(e)],
+          h && ['Hold', `${esc(h.type === 'local' ? 'Changed at thermostat' : h.type === 'motion' ? 'Motion override' : 'Manual hold')}: ${UI.temp(h.heat)} – ${UI.temp(h.cool)}, ${UI.until(h.until)}${h.by ? ` <span class="muted">by ${esc(h.by)}</span>` : ''}`],
+          ['Recovery status', recoveryText(t, s, e)],
+        ])}</div>
+        <div><h4>Schedule profile</h4>${rows(hasSched ? [
+          ['Profile', `<a href="#/schedules/${s.id}">${esc(s.name)}</a>`],
+          ['Now', S.isScheduledOccupied(s, now) ? badge('Occupied', 'ok') : badge('After hours', 'muted')],
+          ['Next change', next ? UI.when(next) : '—'],
+          ['Occupied hours', esc(UI.hoursSummary(s.days))],
+          ['Occupied', `Heat ${UI.temp(s.occupied.heat)} · Cool ${UI.temp(s.occupied.cool)}`],
+          ['After hours', `Heat ${UI.temp(s.unoccupied.heat)} · Cool ${UI.temp(s.unoccupied.cool)}`],
+          ['Motion override', mr.enabled ? `On: occupied settings for ${dur(mr.holdMinutes)}${mr.extendOnMotion ? ', timer restarts on motion' : ''}` : 'Off'],
+          ['Changes at thermostat', la.enabled ? `Kept ${dur(la.minutes)}, up to ${la.maxDegrees}° from schedule` : 'Undone right away'],
+          ['Smart recovery', rc.enabled ? `On: up to ${dur(rc.maxMinutes)} early${rc.staggerMinutes ? `, staggered ${rc.staggerMinutes} min` : ''}` : 'Off'],
+        ] : [['Profile', t.disabled ? 'None (disabled)' : 'None assigned']])}</div>
+        <div><h4>Device</h4>${rows([
+          ['Name', esc(t.name)],
+          ['Building', esc(b.name)],
+          ['Business', esc(biz.name)],
+          ['Model', esc(t.model)],
+          ['Hub entity', `<code>${esc(t.entity || '—')}</code>`],
+          ['Hub', `${biz.hub.online ? badge('Online', 'ok') : badge('Offline', 'danger')} ${esc(biz.hub.version)} · last seen ${UI.timeAgo(biz.hub.lastSeen)}`],
+          ['ThermoHub ID', `<code>${esc(t.id)}</code>`],
+        ])}</div>
+      </div>
+    </div>`;
   }
 
   function recoveryText(t, s, e) {
