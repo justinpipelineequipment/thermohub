@@ -152,9 +152,13 @@ window.Views = (function () {
     const holds = holdCounts(ts);
     const motion = ts.filter(t => t.occupied).length;
     const alerts = ts.filter(hasProblem).length;
+    // Schedule profile(s) its thermostats follow
+    const scheds = [...new Set(ts.filter(t => t.scheduleId && S.schedule(t.scheduleId)).map(t => S.schedule(t.scheduleId).name))];
+    const schedNames = scheds.length > 2 ? `${scheds.length} schedules` : scheds.join(', ');
     return `<a class="card bcard${online ? '' : ' offline'}" href="#/building/${b.id}">
       <div class="bcard-head"><h3>${esc(b.name)}</h3>
-        ${online ? badge(openText, openKind) : badge('Hub offline', 'danger')}</div>
+        <div class="bcard-state">${schedNames ? `<span class="bcard-sched" title="Schedule profile">${esc(schedNames)}</span>` : ''}
+          ${online ? badge(openText, openKind) : badge('Hub offline', 'danger')}</div></div>
       <div class="bcard-temp">${UI.temp(avg)}<span>avg</span></div>
       <div class="bcard-stats">
         ${alerts ? `<span class="c-danger">${plural(alerts, 'alert')}</span>` : ''}
